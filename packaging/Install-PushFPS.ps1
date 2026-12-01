@@ -8,7 +8,7 @@
 
   Usage (normally just double-click Install-PushFPS.cmd):
     Install-PushFPS.ps1 [-Gpu Auto|NVIDIA|AMD] [-InstallDir <folder>] [-NoShortcuts] [-NoLaunch]
-                        [-ExperimentalExtras Ask|Yes|No]
+                        [-AmdRuntimeDependencies Yes|No] [-ExperimentalExtras Ask|Yes|No]
     Install-PushFPS.ps1 -Uninstall [-InstallDir <folder>]
 
   A test build (a version that is not a release's X.Y.Z) never installs over the PushFPS that is there:
@@ -28,6 +28,11 @@ param(
     # Ask (default): a question when run in a console window; No when there is no one to ask.
     [ValidateSet('Ask', 'Yes', 'No')]
     [string]$ExperimentalExtras = 'Ask',
+    # AMD-only fork: the AMD NR runtimes that Veyra ships in its AMD package (the LMXXF runtime for the
+    # RX 9000 and the RDNA3 worker for the RX 7000) install with the base install, without a question.
+    # No restores the upstream behaviour: they are left out unless -ExperimentalExtras Yes.
+    [ValidateSet('Yes', 'No')]
+    [string]$AmdRuntimeDependencies = 'Yes',
     [switch]$Uninstall,
     # Signed in-app updates (src/ui/UpdateChecker.cpp): the running PushFPS that started this
     # installer; it quits right after, and the copy waits until it has (at most a minute).
@@ -191,12 +196,25 @@ try {
     #    enhancement slot) is an "experimental extra".
     #  - NVIDIA's DLSS runtimes are licensed for systems with NVIDIA graphics only. The AMD package's AI
     #    enhancement folders run NVIDIA's model on Radeon cards: also experimental extras.
-    # Veyra ships the extras in its own package. Nothing is lost: they are offered here, off by default,
-    # and installed only if the user says yes (or passes -ExperimentalExtras Yes). Left out, they are also
-    # removed if an earlier install placed them, and Veyra reports their feature as unavailable.
+    # AMD-only fork: the AMD NR runtimes that Veyra ships in its AMD package (the LMXXF runtime for the
+    # RX 9000 and the RDNA3 worker for the RX 7000) install with the base install here, without that
+    # question, unless -AmdRuntimeDependencies No (the upstream behaviour: off unless -ExperimentalExtras Yes).
+    # Veyra ships the extras in its own package. Nothing is lost: the remaining extras are offered here,
+    # off by default, and installed only if the user says yes (or passes -ExperimentalExtras Yes). Left out,
+    # they are also removed if an earlier install placed them, and Veyra reports their feature as unavailable.
+    $keepAmdDirs = @()
+    if ($Gpu -eq 'AMD' -and $AmdRuntimeDependencies -eq 'Yes') {
+        foreach ($rel in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') {
+            if (Test-Path (Join-Path $runtimeRoot $rel)) {
+                $keepAmdDirs += $rel
+                Info "AMD runtime dependency installed with the base install: $rel"
+            }
+        }
+    }
     $extras = @()
     if ($Gpu -eq 'AMD') {
         foreach ($rel in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') {
+            if ($keepAmdDirs -contains $rel) { continue }
             if (Test-Path (Join-Path $runtimeRoot $rel)) { $extras += [pscustomobject]@{ Rel = $rel; Dir = $true; Why = 'AI enhancement on Radeon (runs NVIDIA''s model on non-NVIDIA graphics)' } }
         }
     }
@@ -204,6 +222,7 @@ try {
         if ($f.VersionInfo.CompanyName -notmatch 'NVIDIA') { continue }
         $rel = $f.FullName.Substring($runtimeRoot.Length).TrimStart('\')
         if ($extras | Where-Object { $_.Dir -and $rel.StartsWith($_.Rel + '\', [StringComparison]::OrdinalIgnoreCase) }) { continue }
+        if ($keepAmdDirs | Where-Object { $rel.StartsWith($_ + '\', [StringComparison]::OrdinalIgnoreCase) }) { continue }
         $sig = Get-AuthenticodeSignature -FilePath $f.FullName
         $signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }
         if ($sig.Status -eq 'Valid' -and $signer -match 'NVIDIA') { continue }

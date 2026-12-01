@@ -84,9 +84,10 @@ Change one thing at a time, play a minute, then decide.
                                               Medium to start, High at 2x if your card keeps up (section 4)
   Soft or blocky picture                      RTX Video Super Resolution at Medium (the default) on
                                               NVIDIA, NVIDIA Image Scaling on any card, or AI picture
-                                              enhancement (NVIDIA RTX, Radeon RX 7000/9000; needs the
-                                              installer's experimental extras: run Install-PushFPS.cmd
-                                              again and answer y when it asks)
+                                              enhancement (NVIDIA RTX, Radeon RX 7000/9000; the AMD
+                                              runtimes are in this fork's base install, NVIDIA needs
+                                              the experimental extras: run Install-PushFPS.cmd again
+                                              and answer y when it asks)
   Frame rate drops with AI enhancement on     AI enhancement off, or a lower target
   An AMD or Intel card cannot keep up (FSR)   "Check my setup" on the home page, then "Use the lighter
                                               motion estimate" (Undo puts it back)

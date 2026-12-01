@@ -83,7 +83,7 @@ if ($PushFlowDir) {
     Copy-Item (Join-Path $PushFlowDir '*') $pushFlow -Recurse
     Get-ChildItem $pushFlow -Recurse -File | Format-Table FullName, Length
 } else {
-    Write-Warning 'No -PushFlowDir: this package has no PushFlow runtime (PushFlow will report itself unavailable).'
+    throw 'No -PushFlowDir: this fork packages the PushFlow runtime (OnnxRuntime, DirectML, RIFE models) with every release; stage it first with scripts/pushflow/prepare_runtime.py.'
 }
 
 # Installer with the pinned values filled in.

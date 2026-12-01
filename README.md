@@ -219,11 +219,13 @@ that Veyra's author distributes. The installer downloads that package (about 750
 the value pinned when the PushFPS release was built, unpacks it, and adds PushFPS on top. PushFPS itself
 never rehosts those files.
 
-- **Experimental extras.** Veyra's package also has the files AI picture enhancement runs on for NVIDIA RTX
-  and Radeon cards, built on NVIDIA files used outside the terms NVIDIA licenses them under. The installer
-  asks whether you want them (default no); `Install-PushFPS.cmd -ExperimentalExtras Yes` installs them
-  without asking, and running the installer again lets you change your answer. Details in
-  [NOTICE.md](NOTICE.md).
+- **AMD runtimes.** This fork installs the AMD AI picture enhancement runtimes (Radeon RX 7000 and
+  RX 9000) with the base install, without asking. `Install-PushFPS.cmd -AmdRuntimeDependencies No`
+  restores the upstream behaviour: they are left out unless you opt in with `-ExperimentalExtras Yes`.
+- **Experimental extras.** Veyra's package also has the NVIDIA RTX files AI picture enhancement runs on,
+  built on NVIDIA files used outside the terms NVIDIA licenses them under. The installer asks whether you
+  want them (default no); `Install-PushFPS.cmd -ExperimentalExtras Yes` installs them without asking, and
+  running the installer again lets you change your answer. Details in [NOTICE.md](NOTICE.md).
 - Install folder: `%LOCALAPPDATA%\Programs\PushFPS`
 - Update: PushFPS offers new versions itself (signed, one click), or run the newer installer; your settings
   and profiles are kept either way
@@ -258,11 +260,12 @@ AMD Radeon and Intel cards can use PushFlow (2× to 4×) and FSR frame generatio
 30 FPS game); Radeon cards also get AMD FRC.
 
 **AI picture enhancement** is separate from frame generation. On NVIDIA RTX cards (the app lists RTX 20 to
-50) and on Radeon RX 7000 and 9000 it runs on community-built runtime files, which the installer treats as
-*experimental extras*: it asks, and the default is no. Without them the switch is greyed out and says *This
-package lacks the runtime components for this feature*. Run `Install-PushFPS.cmd` again and answer **y**
-when it asks about the experimental extras; your settings are kept, and updates from inside PushFPS keep
-the extras.
+50) and on Radeon RX 7000 and 9000 it runs on community-built runtime files. On AMD cards this fork
+installs those runtimes with the base install, so the feature is available right away. On NVIDIA RTX
+cards the installer treats the community files as *experimental extras*: it asks, and the default is no.
+Without the files the switch is greyed out and says *This package lacks the runtime components for this
+feature*; run `Install-PushFPS.cmd` again and answer **y** when it asks, or pass `-ExperimentalExtras Yes`.
+Your settings are kept, and updates from inside PushFPS keep the extras.
 
 ### Tested graphics cards
 
@@ -319,7 +322,7 @@ it: play for a while, copy the **performance report** (*Settings → Performance
    | **Game profile** | Optional: save the current settings under a game's name, switch to them later in one click |
    | **Game frame rate** | 30 for most games (GTA VI), 40 for 40 FPS modes, 60 for performance modes |
    | **Target frame rate** | Off, 60 FPS, 120 FPS or Match monitor (on a 90 Hz screen: 90 FPS in place of 120). PushFPS picks the frame generation multiplier. 60 on a 60 Hz monitor, 120 on 120 Hz and faster ([target for every refresh rate](https://dosukasol.github.io/PushFPS/#guide-rates)) |
-   | **AI picture enhancement** | Off: frame generation only. On: every frame also goes through AI enhancement (NVIDIA RTX and Radeon RX 7000 / 9000; needs the installer's experimental extras, see [What you need](#what-you-need)). Uses a lot more GPU, so start with it off |
+   | **AI picture enhancement** | Off: frame generation only. On: every frame also goes through AI enhancement (NVIDIA RTX and Radeon RX 7000 / 9000; the AMD runtimes are in this fork's base install, NVIDIA RTX needs the installer's experimental extras, see [What you need](#what-you-need)). Uses a lot more GPU, so start with it off |
 
 5. **Click Connect** on the capture card. Choose your card, its resolution, 60 FPS and the card's audio input.
 6. Press **F11** (or Alt+Enter), or double-click the picture, for fullscreen.
@@ -1277,8 +1280,9 @@ Inside the PushFPS folder itself (`%LOCALAPPDATA%\Programs\PushFPS` unless you c
 logs. Updating PushFPS keeps them.
 
 **AI picture enhancement says "This package lacks the runtime components for this feature".**
-Its files are an optional extra the installer leaves out unless you say yes. Run `Install-PushFPS.cmd` again
-and answer **y** when it asks about the experimental extras: see [What you need](#what-you-need).
+This fork installs the AMD runtimes with the base install; on a Radeon card, run `Install-PushFPS.cmd`
+again to get them. On NVIDIA RTX the files are an optional extra: run the installer again and answer **y**
+when it asks, or pass `-ExperimentalExtras Yes`. See [What you need](#what-you-need).
 
 **PushFPS says "No generated frames". What now?**
 Frame generation is switched on, but PushFPS is only showing the game's own frames, so the picture is no

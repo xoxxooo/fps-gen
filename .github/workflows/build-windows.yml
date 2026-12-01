@@ -672,19 +672,23 @@ jobs:
             Where-Object { $sig = Get-AuthenticodeSignature $_.FullName; -not ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'NVIDIA') }
           if ($bad) { $bad | ForEach-Object { Write-Host "::error::not an NVIDIA-signed original: $($_.FullName)" }; throw 'modified NVIDIA files were installed' }
           Get-Content D:\pf-install\PushFPS-VERSION.txt | Out-Host
-          # AMD package: installs, and carries no NVIDIA AI-enhancement runtime (licensed for NVIDIA graphics only).
-          & D:\pf-zip\Install-PushFPS.ps1 -Gpu AMD -InstallDir D:\pf-install-amd -NoShortcuts -NoLaunch -ExperimentalExtras No
+          # AMD package (this fork): the AMD NR runtimes install with the base install by default
+          # (-AmdRuntimeDependencies Yes), so the default install carries them.
+          & D:\pf-zip\Install-PushFPS.ps1 -Gpu AMD -InstallDir D:\pf-install-amd -NoShortcuts -NoLaunch
           if ($LASTEXITCODE -ne 0) { throw "AMD install exit $LASTEXITCODE" }
           if (-not (Test-Path D:\pf-install-amd\PushFPS.exe)) { throw 'PushFPS.exe missing after the AMD install' }
-          foreach ($d in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') { if (Test-Path "D:\pf-install-amd\$d") { throw "AMD install still has $d" } }
-          $nv = Get-ChildItem D:\pf-install-amd -Recurse -File -Include *.dll, *.exe | Where-Object { $_.VersionInfo.CompanyName -match 'NVIDIA' } |
+          foreach ($d in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') { if (-not (Test-Path "D:\pf-install-amd\$d")) { throw "AMD runtime $d was not installed by default" } }
+          # Licensing check outside the AMD runtimes (this fork ships their community-modified NVIDIA files by choice):
+          $nv = Get-ChildItem D:\pf-install-amd -Recurse -File -Include *.dll, *.exe | Where-Object {
+            $_.VersionInfo.CompanyName -match 'NVIDIA' -and -not ($_.FullName -match 'runtime[\\]amd-nr(-rdna3)?[\\]') } |
             Where-Object { $sig = Get-AuthenticodeSignature $_.FullName; -not ($sig.Status -eq 'Valid' -and $sig.SignerCertificate.Subject -match 'NVIDIA') }
-          if ($nv) { throw 'AMD install has modified NVIDIA files' }
+          if ($nv) { $nv | ForEach-Object { Write-Host "::error::not an NVIDIA-signed original: $($_.FullName)" }; throw 'modified NVIDIA files installed outside the AMD runtimes' }
           Get-Content D:\pf-install-amd\PushFPS-VERSION.txt | Out-Host
-          # Nothing is lost: with -ExperimentalExtras Yes the AMD extras are installed (cached download, no new fetch).
-          & D:\pf-zip\Install-PushFPS.ps1 -Gpu AMD -InstallDir D:\pf-install-amd -NoShortcuts -NoLaunch -ExperimentalExtras Yes
-          if ($LASTEXITCODE -ne 0) { throw "AMD install with extras exit $LASTEXITCODE" }
-          if (-not (Test-Path D:\pf-install-amd\runtime\amd-nr)) { throw 'opt-in extras were not installed' }
+          # With -AmdRuntimeDependencies No the AMD runtimes are left out again (the upstream behaviour):
+          & D:\pf-zip\Install-PushFPS.ps1 -Gpu AMD -InstallDir D:\pf-install-amd-no -NoShortcuts -NoLaunch -AmdRuntimeDependencies No -ExperimentalExtras No
+          if ($LASTEXITCODE -ne 0) { throw "AMD install without the AMD runtimes exit $LASTEXITCODE" }
+          foreach ($d in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') { if (Test-Path "D:\pf-install-amd-no\$d") { throw "AMD install without runtimes still has $d" } }
+          Remove-Item D:\pf-install-amd-no -Recurse -Force
           Remove-Item D:\pf-install-amd -Recurse -Force
           & D:\pf-zip\Install-PushFPS.ps1 -Gpu NVIDIA -InstallDir D:\pf-install-nvx -NoShortcuts -NoLaunch -ExperimentalExtras Yes
           if ($LASTEXITCODE -ne 0) { throw "NVIDIA install with extras exit $LASTEXITCODE" }
