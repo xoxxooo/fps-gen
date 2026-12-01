@@ -3781,24 +3781,6 @@
    "ru": "DLSS 5 нейронный рендеринг (NR)"
   },
   {
-   "zh": "DLSS 模型",
-   "src": "qml/NodePage.qml",
-   "zh-TW": "DLSS 模型",
-   "en": "DLSS model",
-   "ja": "DLSS モデル",
-   "ko": "DLSS 모델",
-   "nl": "DLSS-model",
-   "de": "DLSS-Modell",
-   "es": "Modelo DLSS",
-   "fr": "Modèle DLSS",
-   "it": "Modello DLSS",
-   "pt-BR": "Modelo DLSS",
-   "tr": "DLSS modeli",
-   "ar": "نموذج DLSS",
-   "pl": "Model DLSS",
-   "ru": "Модель DLSS"
-  },
-  {
    "zh": "DXGI 为显示器兼容方式，无鼠标指针；捕获显示器时不显示黄色边框，PushFPS 自己也不会出现在截图和录屏里",
    "src": "qml/ScreenSourceDialog.qml",
    "zh-TW": "DXGI 為顯示器相容方式，無滑鼠指標；擷取顯示器時不顯示黃色邊框，PushFPS 自己也不會出現在截圖和錄影裡",
@@ -5165,24 +5147,6 @@
    "ar": "Intel XeSS · تجريبي",
    "pl": "Intel XeSS · eksperymentalne",
    "ru": "Intel XeSS · экспериментально"
-  },
-  {
-   "zh": "K 保留原有模型；M、L 为 DLSS 4.5。L 针对较低输入分辨率，实际画质与耗时取决于片源。",
-   "src": "qml/NodePage.qml",
-   "zh-TW": "K 保留原有模型；M、L 為 DLSS 4.5。L 針對較低輸入解析度，實際畫質與耗時取決於片源。",
-   "en": "K retains the original model; M and L use DLSS 4.5. L targets lower input resolutions. Quality and processing time depend on the source.",
-   "ja": "K は従来モデル、M・L は DLSS 4.5 です。L は低い入力解像度向けです。画質と処理時間は映像により異なります。",
-   "ko": "K는 기존 모델, M과 L은 DLSS 4.5 모델입니다. L은 낮은 입력 해상도에 맞춰져 있습니다. 화질과 처리 시간은 원본 영상에 따라 달라집니다.",
-   "nl": "K behoudt het oorspronkelijke model; M en L gebruiken DLSS 4.5. L richt zich op lagere invoerresoluties. Kwaliteit en verwerkingstijd zijn afhankelijk van de bron.",
-   "de": "K behält das ursprüngliche Modell bei; M und L verwenden DLSS 4,5. L zielt auf niedrigere Eingangsauflösungen ab. Qualität und Verarbeitungszeit hängen von der Quelle ab.",
-   "es": "K conserva el modelo original; M y L use DLSS 4.5. L se dirige a resoluciones de insumos inferiores. El tiempo de calidad y procesamiento depende de la fuente.",
-   "fr": "K conserve le modèle original; M et L utilisent DLSS 4.5. L cible des résolutions d'entrée inférieures. La qualité et le temps de traitement dépendent de la source.",
-   "it": "K mantiene il modello originale; M e L uso DLSS 4.5. L mira a risoluzioni di input inferiori. I tempi di qualità e di lavorazione dipendono dalla fonte.",
-   "pt-BR": "K mantém o modelo original; M e L usam DLSS 4.5. L tem como alvo resoluções de entrada mais baixas. A qualidade e o tempo de processamento dependem da fonte.",
-   "tr": "K orijinal modeli korur; M ve L kullanımı DLSS 4.5. L hedefler daha düşük giriş kararları. Kalite ve işleme süresi kaynağa bağlıdır.",
-   "ar": "K retains the original model; M and L use DLSS 4.5. L targets lower input resolutions. Quality and processing time depend on the source.",
-   "pl": "K zachowuje oryginalny model; zużycie M i L DLSS 4.5. L ma niższe rozdzielczości wejściowe. Jakość i czas przetwarzania zależą od źródła.",
-   "ru": "K сохраняет оригинальную модель; M и L используют DLSS 4.5. L нацелен на более низкие входные разрешения. Качество и время обработки зависят от источника."
   },
   {
    "zh": "LUT 不可用：%1",

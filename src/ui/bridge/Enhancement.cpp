@@ -27,15 +27,10 @@ namespace veyra::ui {
 
 int QmlPlayerBridge::videoSrQuality() const { return int(settings().videoSrQuality); }
 int QmlPlayerBridge::dlssSrModel() const { return int(settings().dlssSrModel); }
-QVariantList QmlPlayerBridge::dlssSrModelChoices() const {
-    return {QVariantMap{{"id", "0"}, {"label", "DLSS 4 · K"}},
-            QVariantMap{{"id", "1"}, {"label", "DLSS 4.5 · M"}},
-            QVariantMap{{"id", "2"}, {"label", "DLSS 4.5 · L"}}};
-}
 void QmlPlayerBridge::setDlssSrModel(int value) {
+    // The DLSS SR model has no interface any more (this fork ships no DLSS SR);
+    // the value stays serialised so an existing preset still loads unchanged.
     if (value < 0 || unsigned(value) >= engine::kDlssSrModelCount) return;
-    const auto cap = effectCapabilities().value("sr0").toMap();
-    if (!cap.value("available").toBool()) { emit notice(cap.value("reason").toString(), true); return; }
     auto s = settings();
     if (s.dlssSrModel == unsigned(value)) return;
     s.dlssSrModel = unsigned(value);
