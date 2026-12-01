@@ -1,5 +1,5 @@
 #pragma once
-// Test-only end-to-end coverage: the production D3D12/NVENC exporter writes
+// Test-only end-to-end coverage: the production D3D12 hardware-encoder exporter writes
 // files, then the existing software decoder compares their active pixels.
 // No GPU video readback is added to the player or exporter.
 #include "veyra/engine/ColorLut.h"
@@ -129,9 +129,9 @@ bool runExportColorChainTest(const std::filesystem::path& input,const std::files
         auto& test=cases[index];test.settings.revision=5300+index;
         const auto directPath=output/(test.name+L"-direct.mp4");
         const auto workerPath=output/(test.name+L"-worker.mp4");
-        std::atomic<bool> cancel=false;ExportCounts counts;bool directNvenc=false;
+        std::atomic<bool> cancel=false;ExportCounts counts;bool directEncoder=false;
         const bool direct=exportVideo(input.wstring(),directPath.wstring(),PlayerOptions::from(test.settings),false,cancel,
-            [&](double progress,const std::wstring& message){if(progress>=1)directNvenc=message.find(L"NVENC")!=std::wstring::npos;},
+            [&](double progress,const std::wstring& message){if(progress>=1)directEncoder=message.find(L"AMD VCN")!=std::wstring::npos||message.find(L"Media Foundation")!=std::wstring::npos;},
             kExportColorFrames,{},[&](const ExportCounts& value){counts=value;});
         ExportJobSnapshot snapshot;bool launched=false;
         {
@@ -143,17 +143,17 @@ bool runExportColorChainTest(const std::filesystem::path& input,const std::files
         }
         if(!snapshot.workerLog.empty()&&std::filesystem::is_regular_file(snapshot.workerLog))
             std::filesystem::copy_file(snapshot.workerLog,output/(test.name+L"-worker.log"));
-        bool workerNvenc=false,workerD3D12=false;
+        bool workerEncoder=false,workerD3D12=false;
         std::ifstream workerLog(output/(test.name+L"-worker.log"));
         for(std::string line;std::getline(workerLog,line);){
-            workerNvenc=workerNvenc||line.find("encoder selected=NVIDIA-NVENC")!=std::string::npos;
+            workerEncoder=workerEncoder||line.find("encoder selected=AMD-VCN-AMF")!=std::string::npos||line.find("encoder selected=MediaFoundation-MFT")!=std::string::npos;
             workerD3D12=workerD3D12||line.find("OpenD3D12Session status=0")!=std::string::npos;
         }
         ExportColorFrames directFrames,workerFrames;
         const bool decoded=direct&&snapshot.state==ExportState::Succeeded&&
             decodeExportColorFrames(directPath,directFrames)&&decodeExportColorFrames(workerPath,workerFrames);
         const auto difference=exportColorDifference(directFrames,workerFrames);
-        bool ok=launched&&direct&&decoded&&directNvenc&&workerNvenc&&workerD3D12&&counts.source==kExportColorFrames&&counts.encoded==kExportColorFrames&&
+        bool ok=launched&&direct&&decoded&&directEncoder&&workerEncoder&&workerD3D12&&counts.source==kExportColorFrames&&counts.encoded==kExportColorFrames&&
             counts.generated==0&&counts.holds==0&&snapshot.sourceFrames==kExportColorFrames&&snapshot.encoded==kExportColorFrames&&
             snapshot.generated==0&&snapshot.holds==0&&snapshot.frozen==test.settings&&snapshot.frozenRevision==test.settings.revision&&
             snapshot.workerPid!=0&&snapshot.workerPid!=GetCurrentProcessId()&&
@@ -162,7 +162,7 @@ bool runExportColorChainTest(const std::filesystem::path& input,const std::files
         if(index>0)ok=ok&&exportColorChanged(changed);
         if(index==2)ok=ok&&exportColorChanged(exportColorDifference(workerFrames,oneFrames));
         std::cout<<"COLOR-WORKER case="<<exportColorPathText(test.name)<<" direct="<<direct<<" state="<<int(snapshot.state)
-            <<" directNvenc="<<directNvenc<<" workerNvenc="<<workerNvenc<<" workerD3D12="<<workerD3D12
+            <<" directEncoder="<<directEncoder<<" workerEncoder="<<workerEncoder<<" workerD3D12="<<workerD3D12
             <<" directSource="<<counts.source<<" directEncoded="<<counts.encoded<<" workerSource="<<snapshot.sourceFrames
             <<" workerEncoded="<<snapshot.encoded<<" workerGenerated="<<snapshot.generated<<" workerHolds="<<snapshot.holds
             <<" frozenEqual="<<(snapshot.frozen==test.settings)<<" workerPid="<<snapshot.workerPid<<" decodedFrames="<<workerFrames.size()

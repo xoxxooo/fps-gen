@@ -1,4 +1,4 @@
-// Directed entry into the actual export graph, NVENC and mux. No encoder implementation here.
+// Directed entry into the actual export graph, hardware encoder and mux. No encoder implementation here.
 #include "veyra/engine/VideoExportJob.h"
 #include "veyra/engine/EffectChain.h"
 #include "veyra/Log.h"

@@ -58,12 +58,12 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
         Status st=Status::Ok;gfx::DeviceContextDesc dd;dd.commandSlotCount=6;
         dd.enableDebugLayer=GetEnvironmentVariableW(L"VEYRA_TEST_EXPORT_DEBUG",nullptr,0)>0;
         if(!ctx.initialize(dd,st)||!ring.initialize(ctx.device(),ctx.directQueue(),ctx.fence(),ctx.fenceEvent(),6,st))break;
-        // Export runs on every adapter now: NVIDIA uses NVENC (D3D12,
-        // zero-copy) and everything else uses the driver's Media Foundation
-        // hardware encoder. Features that need NGX/NVOF stay NVIDIA-only and
-        // are gated below instead of failing the job.
+        // Export runs on every adapter: AMD uses the VCN hardware encoder
+        // through the driver's AMF runtime (zero-copy), with the Media
+        // Foundation hardware MFT as fallback. Features that need NGX/NVOF
+        // stay NVIDIA-only and are gated below instead of failing the job.
         const bool nvidiaAdapter=ctx.adapter().isNvidia;
-        if(!nvidiaAdapter)veyra::log::info("export",std::format("adapter={} vendor={}; selected AMD NR/FSR runtimes are checked independently of NVIDIA features; encoder uses the system Media Foundation hardware MFT",utf8(ctx.adapter().description),ctx.adapter().vendorIdHex));
+        if(!nvidiaAdapter)veyra::log::info("export",std::format("adapter={} vendor={}; selected AMD NR/FSR runtimes are checked independently of NVIDIA features",utf8(ctx.adapter().description),ctx.adapter().vendorIdHex));
         source::SourceOpenDesc od;od.path=input;od.preferHardwareDecode=false;if(!source.open(od)){failureReason=source.errorMessage();break;}
         auto info=source.info();if(!pipeline::Extent{info.width,info.height}.valid()){progress(0,L"输入尺寸超出GPU单纹理能力");break;}
         // The first decoded frame is authoritative when container headers omit
@@ -238,24 +238,20 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
         int removeDeviceIndex=-1;
         {wchar_t hook[16]{};if(resumeAttempt==0&&GetEnvironmentVariableW(L"VEYRA_TEST_EXPORT_REMOVE_DEVICE_AT",hook,16))removeDeviceIndex=_wtoi(hook);}
         bool deviceLost=false;uint32_t removedReason=0;
-        // Measured 5b default: bounded NVENC exports without generated-frame readback.
-        // Keep FG/MFT serial; NVENC retains the conversion input fence and its slots.
-        // Explicit test overrides preserve the serial and independent-component controls.
+        // The export loop is serial: every frame waits for its GPU completion
+        // before the encoder takes it; the encoders drain through their own
+        // queues (AMF VCN, Media Foundation MFT).
         auto testFlag=[](const wchar_t* key,bool fallback){
             wchar_t value[8]{};const DWORD n=GetEnvironmentVariableW(key,value,8);
             return n&&n<8?_wtoi(value)!=0:fallback;
         };
         const bool serialOverride=testFlag(L"VEYRA_TEST_EXPORT_SERIAL",false);
-        const bool eligibleNvenc=!options.fg&&encoder->backend()==sink::EncoderBackend::Nvenc&&slowFrameIndex<0;
-        const bool asyncNvenc=!serialOverride&&eligibleNvenc&&testFlag(L"VEYRA_TEST_EXPORT_ASYNC",eligibleNvenc);
-        bool fenceEvents=!serialOverride&&testFlag(L"VEYRA_TEST_EXPORT_FENCE_EVENTS",eligibleNvenc);
+        bool fenceEvents=!serialOverride&&testFlag(L"VEYRA_TEST_EXPORT_FENCE_EVENTS",false);
         if(fenceEvents){
             const bool injected=GetEnvironmentVariableW(L"VEYRA_TEST_EXPORT_EVENT_CREATE_FAIL",nullptr,0)>0;
             if(!injected)completionEvent.value=CreateEventW(nullptr,FALSE,FALSE,nullptr);
             if(!completionEvent.value){veyra::log::warn("export-pipeline",std::format("completion event create failed error={} injected={}; keeping polling",injected?ERROR_INVALID_HANDLE:GetLastError(),injected));fenceEvents=false;}
         }
-        struct PendingFrame {pipeline::EnhanceGraph::FrameOutputs output;uint64_t consumerFence=0,source=0;std::chrono::steady_clock::time_point submitted;};
-        std::deque<PendingFrame> pendingFrames;unsigned maxInFlight=1;
         // Preserve the 30s alive-device contract, cancellation and slow-frame hook.
         // With two frames in flight this waits only before a pool slot is reused.
         auto waitCompleted=[&](pipeline::EnhanceGraph::FrameOutputs& out,std::chrono::steady_clock::time_point submitted,uint64_t sourceIndex,uint64_t consumerFence=0){
@@ -301,11 +297,6 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
             }
             return true;
         };
-        auto finishOldest=[&](){
-            auto& old=pendingFrames.front();
-            if(!waitCompleted(old.output,old.submitted,old.source,old.consumerFence))return false;
-            pendingFrames.pop_front();return true;
-        };
         const uint32_t multiplier=options.fg?options.fgMultiplier:1u;
         auto encodeAt=[&](unsigned slot,bool generated,double seconds){
             const int64_t timeUs=std::max(lastOutputUs+1,int64_t(std::llround(seconds*1000000)));
@@ -313,7 +304,6 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
             return encoder->encode(slot,generated,outputIndex++);
         };
         while(!cancel){if(frameBoundary&&!frameBoundary()){error=true;break;}pipeline::FramePacket packet;const AVFrame* frame=nullptr;
-            if(pendingFrames.size()>=2&&!finishOldest())break;
             source::SourceReadStatus rs;
             if(sourceCount==0){packet=firstPacket;frame=firstFrame;rs=source::SourceReadStatus::Frame;}
             else rs=source.read(packet,&frame);
@@ -338,7 +328,7 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
             }
             pipeline::EnhanceGraph::FrameOutputs out;if(!graph.process(frame,(pts+videoOriginSeconds)*1000,sourceCount==0||repairPts||pipeline::breaksHistory(packet.flags),out,packet.sequence,&packet.colorInfo,&packet.hardwareSurface,false)){error=true;break;}
             const auto readyStart=std::chrono::steady_clock::now();
-            if(!asyncNvenc&&!waitCompleted(out,readyStart,sourceCount))break;
+            if(!waitCompleted(out,readyStart,sourceCount))break;
             if(sourceCount>0&&options.fg){
                 for(uint32_t j=1;j<options.fgMultiplier;++j){
                     pipeline::BatchFrame* item=nullptr;
@@ -352,16 +342,10 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
             auto& real=out.batch.frames[out.batch.count-1];
             if(!encodeAt(real.lease->slot,false,pts)){error=true;break;}
             real.lease->consumerFence=ring.lastSignaledValue();lastReal=real.lease;
-            if(asyncNvenc){
-                const uint64_t consumerFence=real.lease->consumerFence;
-                pendingFrames.push_back({std::move(out),consumerFence,sourceCount,readyStart});
-                maxInFlight=std::max(maxInFlight,unsigned(pendingFrames.size()));
-            }
             previousPts=pts;
             ++sourceCount;if(counts)counts({sourceCount,generatedCount,holdCount,uint64_t(written)});const double clipDuration=requestedEnd>0?requestedEnd-requestedStart:std::max(0.001,info.duration.toDouble()-videoOriginSeconds);progress(clipDuration>0?std::clamp(pts/clipDuration,0.0,.99):0,std::format(L"正在导出：{}张源帧 / {}张编码帧（{}）",sourceCount,outputIndex,encoderName));
             if(maxFrames&&sourceCount>=maxFrames)break;
         }
-        while(!pendingFrames.empty()&&!error&&!cancel)if(!finishOldest())break;
         // Submission or encoding can also be the first call to see the reset.
         if(error&&!cancel&&!deviceLost&&!ctx.checkDeviceAlive(removedReason)){
             ctx.reportDeviceFailure("export-frame",ring.lastSignaledValue());
@@ -388,8 +372,8 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
         veyra::log::info("export-counts",std::format("slowFrames={} source={} generated={} hold={} output={} multiplier={} repairedTimestamps={} backend={} vfgQuality={} encoder={} bitrateMbps={} note={} (holds are not generated frames)",slowFrames,sourceCount,generatedCount,holdCount,outputIndex,multiplier,repairedTimestamps,frameGenerationBackendName(options.settings.frameGenerationBackend),options.settings.vfgQuality,std::string(sink::encoderBackendName(encoder->backend())),options.settings.exportBitrateMbps,utf8(fgNote)));
         progress(.99,L"正在收尾：等待编码器输出剩余帧");
         if(!encoder->finish()){if(failureReason.empty())failureReason=L"编码器收尾失败，请查看编码器诊断";break;}
-        veyra::log::info("export-pipeline",std::format("source={} pipelineMs={:.3f} completionWaitMs={:.3f} mode={} fenceEvents={} maxInFlight={}",
-            sourceCount,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-pipelineStart).count(),completionWaitMs,asyncNvenc?"async":"serial",fenceEvents,maxInFlight));
+        veyra::log::info("export-pipeline",std::format("source={} pipelineMs={:.3f} completionWaitMs={:.3f} mode=serial fenceEvents={}",
+            sourceCount,std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-pipelineStart).count(),completionWaitMs,fenceEvents));
         const int64_t estimatedEnd=lastOutputUs+std::max<int64_t>(1,int64_t(std::llround(sourceInterval*1000000/multiplier)));
         const int64_t finalEnd=requestedEnd>0?std::min(estimatedEnd,int64_t(std::llround((requestedEnd-videoOriginSeconds)*1000000))):estimatedEnd;
         if(!flushVideo(finalEnd))break;

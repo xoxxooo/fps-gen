@@ -108,8 +108,8 @@ struct ExportJobManager::Impl {
 };
 ExportJobManager::ExportJobManager():p_(std::make_unique<Impl>()){}
 // Shutdown is bounded: the job object is KILL_ON_CLOSE, so a worker still
-// draining NVENC is terminated by clear() after a short grace instead of
-// stalling process exit for up to five seconds.
+// draining its encoder is terminated by clear() after a short grace instead
+// of stalling process exit for up to five seconds.
 ExportJobManager::~ExportJobManager(){
     cancel();clearQueue();
     if(p_->process){

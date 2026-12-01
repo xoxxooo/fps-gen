@@ -10,7 +10,6 @@
 #include "veyra/engine/ReplayBuffer.h"
 #include "veyra/pipeline/GpuPassUtils.h"
 #include "veyra/sink/MfLiveEncoder.h"
-#include "veyra/sink/NvencLiveEncoder.h"
 #include "veyra/sink/RecordingAudioTap.h"
 #include "veyra/Log.h"
 
@@ -466,10 +465,9 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
     // while it runs, through layoutPass (PushCanvasConvert on its own descriptor heap).
     bool liveLayout=false;
     bool layoutReady=false;
-    bool hevc=false,nvenc=false;
+    bool hevc=false;
     // PushFPS advanced recording (RecordingSettings).
     uint32_t rateControl=1,quality=22,preset=4,keyframeSeconds=2,audioKbps=192;
-    uint32_t multipass=0;bool psychoAq=false;   // PushFPS encoder tuning (NVENC)
     bool matroska=false;
     bool compareClip=false;                     // RecordingCompare: split comparison picture
     RecordingLabelRenderer compareLabels;
@@ -515,7 +513,6 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
     pipeline::StateTracker states;
     ComPtr<ID3D12Resource> y,uv;
     struct Slot {
-        ComPtr<ID3D12Resource> nv12;            // NVENC input
         ComPtr<ID3D12Resource> yRead,uvRead;    // Media Foundation readback
         UINT yPitch=0,uvPitch=0;
         std::atomic<int> state{0};              // 0 free, 1 recorded, 2 queued for the encoder
@@ -654,11 +651,6 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
             pipeline::makeUav(device.Get(),uv.Get(),hdr?DXGI_FORMAT_R16G16_UNORM:DXGI_FORMAT_R8G8_UNORM,pipeline::cpuHandleOf(layoutPass,kSlots+1));
         }
         for(auto& slot:slots){
-            if(nvenc){
-                slot.nv12=pipeline::makeTexture(device.Get(),width,height,hdr?DXGI_FORMAT_P010:DXGI_FORMAT_NV12,false);
-                if(!slot.nv12){reason=L"录制显存分配失败";return false;}
-                continue;
-            }
             auto readback=[&](UINT rowBytes,UINT rows,ComPtr<ID3D12Resource>& out,UINT& pitch){
                 pitch=(rowBytes+255)/256*256;
                 D3D12_HEAP_PROPERTIES hp{};hp.Type=D3D12_HEAP_TYPE_READBACK;
@@ -802,20 +794,7 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
         states.transition(list,encUv,D3D12_RESOURCE_STATE_COPY_SOURCE);
         std::swap(source.Transition.StateBefore,source.Transition.StateAfter);
         list->ResourceBarrier(1,&source);
-        if(nvenc){
-            D3D12_RESOURCE_BARRIER target{};target.Type=D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;target.Transition.pResource=slot.nv12.Get();
-            target.Transition.Subresource=D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-            target.Transition.StateBefore=D3D12_RESOURCE_STATE_COMMON;target.Transition.StateAfter=D3D12_RESOURCE_STATE_COPY_DEST;
-            list->ResourceBarrier(1,&target);
-            for(UINT plane=0;plane<2;++plane){
-                D3D12_TEXTURE_COPY_LOCATION from{},to{};
-                from.pResource=plane?encUv:encY;from.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;from.SubresourceIndex=0;
-                to.pResource=slot.nv12.Get();to.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;to.SubresourceIndex=plane;
-                list->CopyTextureRegion(&to,0,0,0,&from,nullptr);
-            }
-            std::swap(target.Transition.StateBefore,target.Transition.StateAfter);
-            list->ResourceBarrier(1,&target);
-        }else{
+        {
             auto copyPlane=[&](ID3D12Resource* from,ID3D12Resource* to,DXGI_FORMAT format,UINT w,UINT h,UINT pitch){
                 D3D12_TEXTURE_COPY_LOCATION a{},b{};
                 a.pResource=from;a.Type=D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;a.SubresourceIndex=0;
@@ -861,75 +840,13 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
         outCv.notify_one();
     }
     void encoderMain(){
-        if(nvenc)encodeNvenc();else encodeMediaFoundation();
+        encodeMediaFoundation();
         encoderReady=false;closing=true;
         // Failed inputs may still be used by the presentation queue. Leave
         // their fence references for done() to check before releasing memory.
         {std::lock_guard lock(outMutex);encoderDone=true;}
         outCv.notify_all();
         encoderFinished=true;
-    }
-    void encodeNvenc(){
-        sink::NvencLiveEncoder encoder;
-        sink::NvencLiveEncoder::Config config;
-        config.width=width;config.height=height;config.hevc=hevc;config.hdr=hdrMode!=0;config.fps=fps;config.bitrateMbps=bitrateMbps;config.bitrateKbps=bitrateKbps;
-        config.rateControl=rateControl;config.qp=quality;config.preset=preset;config.keyframeSeconds=keyframeSeconds;
-        config.multipass=multipass;config.psychoAq=psychoAq;
-        std::vector<ID3D12Resource*> inputs;for(auto& slot:slots)inputs.push_back(slot.nv12.Get());
-        bool opened=encoder.open(device.Get(),config,inputs);
-        if(!opened&&(config.multipass||config.psychoAq)){
-            // The tuning first: a GPU that refuses two-pass or AQ keeps the other chosen settings.
-            veyra::log::warn("live-recorder",std::format("encoder tuning refused ({}); encoding without two-pass and AQ",utf8(encoder.lastError())));
-            encoder.close();
-            config.multipass=0;config.psychoAq=false;
-            opened=encoder.open(device.Get(),config,inputs);
-            if(opened)setNote(L"显卡不支持二次编码或心理视觉调优，已按不带这两项的设置编码");
-        }
-        if(!opened){
-            // PushFPS: advanced settings this GPU refuses fall back to the standard ones.
-            // Going live stays on a constant bitrate: the platforms need it (this fallback used to
-            // switch a refused stream encoder to VBR).
-            const uint32_t standardRate=streamTargets.empty()?1u:0u;
-            const bool standard=config.rateControl==standardRate&&config.preset==4&&config.keyframeSeconds==2;
-            if(standard){fail(L"NVENC 无法开始录制："+encoder.lastError());return;}
-            veyra::log::warn("live-recorder",std::format("advanced encoder settings refused ({}); using the standard ones",utf8(encoder.lastError())));
-            encoder.close();
-            config.rateControl=standardRate;config.preset=4;config.keyframeSeconds=2;
-            if(!encoder.open(device.Get(),config,inputs)){fail(L"NVENC 无法开始录制："+encoder.lastError());return;}
-            setNote(L"显卡不支持所选的高级编码设置，已改用标准设置录制");
-        }
-        publishHeaders(encoder.headers(),encoder.describe());
-        veyra::log::info("live-recorder",std::format("encoder ready {} path={}",utf8(encoder.describe()),name()));
-        for(;;){
-            std::vector<unsigned> batch;bool closed=false;
-            {
-                std::unique_lock lock(jobMutex);
-                if(jobs.empty()&&!jobsClosed&&encoder.inFlight()==0)jobCv.wait(lock,[&]{return !jobs.empty()||jobsClosed;});
-                while(!jobs.empty()&&batch.size()+encoder.inFlight()<encoder.capacity()){batch.push_back(jobs.front());jobs.pop_front();}
-                closed=jobsClosed&&jobs.empty();
-            }
-            for(const auto index:batch){
-                auto& slot=slots[index];
-                if(!encoder.submit(index,slot.fence.Get(),slot.value,slot.ptsUs)){fail(L"NVENC 编码失败："+encoder.lastError());break;}
-            }
-            if(failed.load())break;
-            // Hand finished frames to the writer; block on the oldest only
-            // when nothing new can be submitted meanwhile.
-            bool blocked=false;
-            while(encoder.inFlight()){
-                bool more=false;{std::lock_guard lock(jobMutex);more=!jobs.empty();}
-                const bool wait=!(more&&encoder.inFlight()<encoder.capacity())&&!blocked;
-                sink::NvencLiveEncoder::Packet packet;bool ready=false;
-                if(!encoder.takeOldest(packet,wait,kGpuWaitMs,ready)){fail(L"NVENC 编码失败："+encoder.lastError());break;}
-                if(!ready)break;
-                blocked|=wait;
-                releaseSlot(packet.input);
-                pushVideo(std::move(packet.data),packet.ptsUs,packet.key);
-            }
-            if(failed.load())break;
-            if(closed&&!encoder.inFlight()){std::lock_guard lock(jobMutex);if(jobs.empty())break;}
-        }
-        encoder.close();
     }
     void encodeMediaFoundation(){
         const bool com=SUCCEEDED(CoInitializeEx(nullptr,COINIT_MULTITHREADED));
@@ -1117,7 +1034,6 @@ struct LiveRecorder::Segment final : sink::RecordingAudioSink, MicrophoneSink, P
         veyra::log::info("live-recorder",std::format("file open path={} extent={}x{} codec={} hdr={} fps={} bitrateMbps={} audio={} sound={} microphone={} tracks={} rc={} quality={} preset={} keyframeS={} audioKbps={} container={} partMinutes={} partMiB={}",
             utf8(path),width,height,hevc?"HEVC":"H264",hdrMode,fps,bitrateMbps,audio.load(),sound,microphone?(microphoneTrack?"track":"mixed"):"off",trackCount,
             rateControl,quality,preset,keyframeSeconds,audioKbps,matroska?"mkv":"mp4",partLimits.afterUs/60000000,partLimits.afterBytes>>20));
-        if(multipass||psychoAq)veyra::log::info("live-recorder",std::format("encoder tuning multipass={} psychoAq={} (NVENC only)",multipass,psychoAq));
         return true;
     }
     // The picture that follows what was written: when the part ends before it, the sound up to
@@ -1421,7 +1337,6 @@ bool LiveRecorder::start(const RecordingSettings& settings,std::wstring& error){
             o.microphoneTrack==settings.microphoneTrack&&o.replaySeconds==settings.replaySeconds&&o.replayMemoryBytes==settings.replayMemoryBytes&&
             o.rateControl==settings.rateControl&&o.quality==settings.quality&&o.preset==settings.preset&&
             o.keyframeSeconds==settings.keyframeSeconds&&o.audioKbps==settings.audioKbps&&o.bitrateKbps==settings.bitrateKbps&&
-            o.multipass==settings.multipass&&o.psychoAq==settings.psychoAq&&
             o.outputWidth==settings.outputWidth&&o.outputHeight==settings.outputHeight&&o.canvas.fit==settings.canvas.fit;
         s.settings=settings;
         if(s.settings.replaySeconds==0)s.settings.replaySeconds=60;
@@ -1661,9 +1576,8 @@ bool LiveRecorder::record(ID3D12GraphicsCommandList* list,const Frame& frame){
         auto segment=std::make_shared<Segment>();
         if(FAILED(frame.texture->GetDevice(IID_PPV_ARGS(&segment->device))))return fail(L"无法获取当前显卡");
         segment->vendor=adapterVendor(segment->device.Get());
-        segment->nvenc=segment->vendor==0x10DE&&GetEnvironmentVariableW(L"VEYRA_TEST_FORCE_MF_ENCODER",nullptr,0)==0;
         if(frame.hdrMode&&s.streamMode)return fail(L"直播需要 SDR 画面：请关闭 HDR 输出后再开播");
-        if(frame.hdrMode&&!segment->nvenc)return fail(L"HDR 画面录制需要 NVIDIA 显卡（HEVC 10bit）；请关闭 HDR 输出后再录制");
+        if(frame.hdrMode)return fail(L"HDR 画面录制本版本不支持：当前编码器只有 8bit，请关闭 HDR 输出后再录制");
         // PushFPS: an odd size (a window or a crop of odd width) is recorded through the canvas pass, which
         // gives the output an even size (pushOutputSize); only a comparison clip, which keeps the picture's own
         // planes, still needs even sides. Before, any odd size refused to record.
@@ -1717,7 +1631,6 @@ bool LiveRecorder::record(ID3D12GraphicsCommandList* list,const Frame& frame){
         segment->rateControl=std::min(s.settings.rateControl,2u);segment->quality=std::clamp(s.settings.quality,1u,51u);
         segment->preset=std::clamp(s.settings.preset,1u,7u);segment->keyframeSeconds=std::clamp(s.settings.keyframeSeconds,1u,10u);
         segment->audioKbps=std::clamp(s.settings.audioKbps,64u,320u);
-        segment->multipass=std::min(s.settings.multipass,2u);segment->psychoAq=s.settings.psychoAq;
         segment->matroska=s.settings.matroska&&!s.replayMode;
         segment->compareClip=s.settings.compare&&!s.replayMode;
         segment->compareLabels=s.settings.compareLabels;
@@ -1776,7 +1689,7 @@ bool LiveRecorder::record(ID3D12GraphicsCommandList* list,const Frame& frame){
         if(segment->aux)attachPushAux(segment);
         veyra::log::info("live-recorder",std::format("{} {} path={} extent={}x{} hdr={} codec={} fps={} bitrateMbps={} encoder={} audio={} microphone={}",
             s.replayMode?"replay buffer":s.streamMode?"live stream":"file",s.files,segment->name(),segment->width,segment->height,segment->hdrMode,segment->hevc?"HEVC":"H264",segment->fps,segment->bitrateMbps,
-            segment->nvenc?"NVENC":"MediaFoundation",segment->sound,segment->microphone?(segment->microphoneTrack?"track":"mixed"):"off"));
+            "MediaFoundation",segment->sound,segment->microphone?(segment->microphoneTrack?"track":"mixed"):"off"));
     }
     // PushFlow 2's Dual: recordings, the replay buffer and streams take the creator's frame when one is
     // given. A comparison clip shows what was played, so it keeps the frame shown.

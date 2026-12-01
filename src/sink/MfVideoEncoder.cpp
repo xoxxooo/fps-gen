@@ -237,7 +237,7 @@ bool MfVideoEncoder::open(gfx::D3D12DeviceContext& ctx,gfx::CommandSlotRing& rin
     if(graph.hdrOutput()){
         // The MFT path is 8-bit 4:2:0 only; producing an SDR file from an HDR
         // source without telling the user would be a silent quality lie.
-        log::error("mf-encoder","HDR export requires NVENC (HEVC Main10); Media Foundation path refused");
+        log::error("mf-encoder","HDR export requires a 10-bit encoder; the 8-bit Media Foundation path refused");
         error_=L"HDR 10bit 不支持此系统编码路径（仅 8bit NV12）";
         return false;
     }

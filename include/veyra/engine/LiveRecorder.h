@@ -7,9 +7,8 @@
 // (PresentCapture), so turning the frame into NV12/P010 costs one compute pass
 // on the GPU and nothing on the CPU; the engine thread never waits. A frame
 // that finds every slot still encoding, or the disk behind, is skipped and
-// counted instead of stalling playback. NVENC (NVIDIA) waits for the
-// conversion on the GPU; the Media Foundation path (AMD, Intel) reads it back
-// on the recorder's own thread.
+// counted instead of stalling playback. The Media Foundation path reads the
+// converted frame back on the recorder's own thread.
 // Sound: the PCM every renderer plays (sink/RecordingAudioTap.h), before
 // volume and mute, timed by when it reaches the endpoint; AAC 48 kHz stereo.
 // Gaps become silence and clock drift is absorbed by resampling, so the track
@@ -64,11 +63,6 @@ struct RecordingSettings {
     uint32_t keyframeSeconds=2;  // keyframe interval
     uint32_t audioKbps=192;      // AAC bitrate per track
     bool matroska=false;         // MKV instead of fragmented MP4 (recordings; replays stay MP4)
-    // PushFPS encoder tuning (NVENC; other encoders ignore it): a two-pass encode (1 quarter, 2 full
-    // resolution first pass) and psycho-visual tuning (spatial and temporal AQ). Recordings, replays
-    // and going live.
-    uint32_t multipass=0;
-    bool psychoAq=false;
     // PushFPS before/after comparison clip (RecordingCompare.h): left half the
     // console's real frames, right half every presented frame. Recordings only.
     bool compare=false;
@@ -104,7 +98,7 @@ struct RecordingStatus {
     std::wstring path;           // the file being written, or the last one finished
     std::wstring savedPath;      // PushFPS: the last file that is finished (a part of the recording in progress, or its last file)
     std::wstring error;          // why the last recording failed
-    std::wstring encoder;        // e.g. "NVIDIA NVENC H.264"
+    std::wstring encoder;        // e.g. "Media Foundation H.264 (...)"
     std::wstring note;           // stop reason or a new-file note, for the interface
     uint64_t frames=0;           // frames encoded since start
     uint64_t dropped=0;          // presented frames skipped because the encoder or disk was busy

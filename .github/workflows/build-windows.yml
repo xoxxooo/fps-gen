@@ -52,7 +52,6 @@ env:
   UPSTREAM_TAG: v2.2.1
   VCPKG_COMMIT: 30ef65cad98f08e7197c9a1656fbd871bcb72f2d   # builtin-baseline in vcpkg.json: FFmpeg 9.0.1
   DLSS_TAG: v310.7.0
-  NVCODEC_TAG: n13.0.19.0
   CUDART_ZIP: https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.9.79-archive.zip
   XESS_TAG: v3.0.2
   FFX1_TAG: v1.1.4
@@ -115,12 +114,11 @@ jobs:
           git -C dlss sparse-checkout set include lib/Windows_x86_64/x64
           test -f dlss/include/nvsdk_ngx.h && test -f dlss/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib
 
-      - name: NVENC headers, CUDA driver header, XeSS, FidelityFX
+      - name: CUDA driver header, XeSS, FidelityFX
         working-directory: D:\deps
         shell: bash
         run: |
           set -e
-          git clone -q --depth 1 --branch "$NVCODEC_TAG" https://github.com/FFmpeg/nv-codec-headers.git nv-codec-headers
           curl -sSfL "$CUDART_ZIP" -o cudart.zip && unzip -q cudart.zip -d cudart && mv cudart/*/ cudart-root
           test -f cudart-root/include/cuda.h
           gh release download "$XESS_TAG" -R intel/xess -p '*.zip' -O xess.zip && unzip -q xess.zip -d xess
@@ -331,7 +329,6 @@ jobs:
             "-DVEYRA_DISPLAY_VERSION=$env:PUSHFPS_VERSION" `
             "-DVEYRA_FFMPEG_ROOT=$ffmpeg" `
             "-DVEYRA_DLSS_SDK_ROOT=$env:DEPS\dlss" `
-            "-DVEYRA_NVENC_HEADERS_ROOT=$env:DEPS\nv-codec-headers" `
             "-DVEYRA_CUDA_DRIVER_INCLUDE_DIR=$env:DEPS\cudart-root\include" `
             "-DVEYRA_XESS_ROOT=$env:XESS_ROOT" `
             "-DVEYRA_FIDELITYFX_ROOT=$env:FFX1_ROOT" `

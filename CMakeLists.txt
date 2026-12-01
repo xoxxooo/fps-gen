@@ -825,8 +825,6 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
     src/sink/BitstreamAudio.cpp
     src/sink/BitstreamAudioSink.cpp
     src/sink/ImageExportSink.cpp
-    src/sink/NvencD3D12Encoder.cpp
-    src/sink/NvencLiveEncoder.cpp
     src/sink/MfVideoEncoder.cpp
     src/sink/AmdVcnEncoder.cpp
     src/sink/RecordingAudioTap.cpp
@@ -840,11 +838,6 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
     UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
   target_include_directories(veyra_sinks PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
   target_include_directories(veyra_sinks PRIVATE ${FFMPEG_INCLUDE_DIRS})
-  set(VEYRA_NVENC_HEADERS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party_local/nvidia/nv-codec-headers-13.0" CACHE PATH "NVENC 13.0 ABI headers (nv-codec-headers n13.0.19.0)")
-  if(NOT EXISTS "${VEYRA_NVENC_HEADERS_ROOT}/include/ffnvcodec/nvEncodeAPI.h")
-    message(FATAL_ERROR "Stage nv-codec-headers n13.0.19.0 at VEYRA_NVENC_HEADERS_ROOT; see THIRD_PARTY_NOTICES.md")
-  endif()
-  target_include_directories(veyra_sinks PRIVATE "${VEYRA_NVENC_HEADERS_ROOT}/include")
   # AMD AMF SDK headers (MIT) for the AMD VCN zero-copy encoder; the runtime
   # comes with the AMD driver. Same guard as the veyra_gfx target above.
   if(EXISTS "${VEYRA_AMF_SDK_ROOT}/include/components/VideoEncoderVCE.h")
@@ -1001,12 +994,6 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
   target_compile_options(veyra_live_timing_tests PRIVATE /utf-8)
   target_include_directories(veyra_live_timing_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-  # NVENC recording tuning (two-pass, psycho-visual AQ) on a real encoder.
-  add_executable(veyra_nvenc_tuning_tests tests/integration/NvencTuningTests.cpp)
-  target_compile_features(veyra_nvenc_tuning_tests PRIVATE cxx_std_20)
-  target_compile_options(veyra_nvenc_tuning_tests PRIVATE /utf-8)
-  target_compile_definitions(veyra_nvenc_tuning_tests PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-  target_link_libraries(veyra_nvenc_tuning_tests PRIVATE veyra_sinks veyra_base d3d12 dxgi)
   add_executable(veyra_repair_contract_tests tests/unit/RepairContractTests.cpp)
   add_executable(veyra_subtitle_loading_tests tests/integration/SubtitleLoadingTests.cpp)
   add_executable(veyra_subtitle_text_tests tests/integration/SubtitleTextTests.cpp)

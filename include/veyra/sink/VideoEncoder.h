@@ -3,15 +3,12 @@
 // Product video encoder abstraction for the export job. Exactly one encoder is
 // active per export; the backend is chosen from adapter capability, never from
 // a build-time switch:
-//   * NVIDIA adapter      -> NVENC (D3D12, zero-copy, the fastest path)
-//   * AMD adapter         -> the VCN hardware encoder through the driver's
-//                            AMF runtime (D3D12 zero-copy, amfrt64.dll); the
-//                            Media Foundation MFT is the fallback
-//   * any other adapter   -> Media Foundation hardware MFT (Intel/NVIDIA
-//                            driver encoders exposed through the OS)
-// The Media Foundation and AMF paths are 8-bit 4:2:0 only, so HDR (HEVC
-// Main10) export still requires NVENC; the export job states that instead of
-// silently producing an SDR file.
+//   * AMD adapter -> the VCN hardware encoder through the driver's AMF runtime
+//                    (D3D12 zero-copy, amfrt64.dll); the Media Foundation MFT
+//                    is the fallback
+//   * any other   -> Media Foundation hardware MFT
+// Both paths are 8-bit 4:2:0, so an HDR (HEVC Main10) export is refused with a
+// message instead of silently producing an SDR file.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -36,11 +33,10 @@ constexpr std::string_view exportRateControlName(ExportRateControl mode) {
 // (bitstream, bytes, output frame index, keyframe) -> accepted?
 using PacketWriter=std::function<bool(const uint8_t*,size_t,int64_t,bool)>;
 
-enum class EncoderBackend { None, Nvenc, AmdVcn, MediaFoundation };
+enum class EncoderBackend { None, AmdVcn, MediaFoundation };
 
 constexpr std::string_view encoderBackendName(EncoderBackend backend) {
     switch(backend) {
-    case EncoderBackend::Nvenc: return "NVIDIA-NVENC";
     case EncoderBackend::AmdVcn: return "AMD-VCN-AMF";
     case EncoderBackend::MediaFoundation: return "MediaFoundation-MFT";
     case EncoderBackend::None: break;
@@ -53,7 +49,7 @@ struct EncoderConfig {
     unsigned fpsNum=0;
     unsigned fpsDen=1;
     // Export target bitrate in Mbps; 0 keeps the backend's constant-quality
-    // default (NVENC CONSTQP / MFT quality mode).
+    // default (the quality mode).
     uint32_t bitrateMbps=0;
     uint32_t bitrateKbps=0;   // PushFPS output presets: kbps precision (wins when set)
     ExportRateControl rateControl=ExportRateControl::Cq;
@@ -83,7 +79,7 @@ public:
     virtual void close()=0;
     virtual EncoderBackend backend() const=0;
     // Human-readable identity for logs and the export status line, e.g.
-    // "NVIDIA NVENC H.264 (D3D12)" or "Media Foundation HEVC (NVIDIA ... MFT)".
+    // "AMD VCN H.264 (AMF, zero-copy)" or "Media Foundation HEVC (...) MFT".
     virtual std::wstring describe() const=0;
     virtual std::wstring lastError() const=0;
 };

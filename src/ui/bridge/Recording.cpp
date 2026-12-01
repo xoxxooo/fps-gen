@@ -87,9 +87,6 @@ engine::RecordingSettings QmlPlayerBridge::recordingOptions() const {
         options.keyframeSeconds = uint32_t(std::clamp(impl_->prefInt("recordKeyframe", 2), 1, 10));
         options.audioKbps = uint32_t(std::clamp(impl_->prefInt("recordAudioKbps", 192), 64, 320));
         options.matroska = impl_->prefInt("recordContainer", 0) == 1;
-        // Encoder tuning (NVENC): two-pass and psycho-visual AQ.
-        options.multipass = uint32_t(std::clamp(impl_->prefInt("recordMultipass", 0), 0, 2));
-        options.psychoAq = impl_->prefBool("recordPsychoAq", false);
     }
     // Tests only: a small memory cap shows what the cap does.
     if (const int mb = qEnvironmentVariableIntValue("VEYRA_TEST_REPLAY_MEMORY_MB"); mb > 0) options.replayMemoryBytes = uint64_t(mb) << 20;
@@ -137,7 +134,7 @@ void QmlPlayerBridge::startRecording(const QString& source) {
         copy.bitrateMbps = 0; copy.bitrateKbps = 0;
         copy.fpsLimit = options.fpsLimit ? std::min<uint32_t>(options.fpsLimit, 60u) : 60u;
         copy.hevc = false; copy.matroska = false; copy.splitMinutes = 0; copy.splitBytes = 0;
-        copy.rateControl = 1; copy.quality = 22; copy.preset = 4; copy.keyframeSeconds = 2; copy.multipass = 0; copy.psychoAq = false;
+        copy.rateControl = 1; copy.quality = 22; copy.preset = 4; copy.keyframeSeconds = 2;
         std::wstring why;
         if (!impl_->engine.requestSecondRecording(copy, why)) emit notice(tr("竖屏副本没有开始：%1").arg(uiText(why)), true);
         veyra::log::info("ui-record", std::format("vertical copy requested fit={} fpsLimit={} started={}", int(copy.canvas.fit), copy.fpsLimit, why.empty()));

@@ -355,7 +355,7 @@ DialogLayer {
         VRow {
             label: qsTr("编码预设")
             help: qsTr("编码器在每一帧上花多少功夫。越慢压缩得越好，同样的文件大小画质更高")
-            hint: qsTr("越靠右画质越好，但显卡编码负担越重；标准为 4。NVIDIA 用 NVENC，AMD 和 Intel 用显卡自带的硬件编码器")
+            hint: qsTr("越靠右画质越好，但显卡编码负担越重；标准为 4。A 卡用驱动 AMF 编码器，其他显卡用驱动自带的硬件编码器")
             VSeg {
                 objectName: "pushfps-stream-encoder-preset"
                 options: [1, 2, 3, 4, 5, 6, 7].map(n => ({ id: String(n), label: String(n) }))

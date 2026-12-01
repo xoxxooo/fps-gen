@@ -32,17 +32,9 @@ if($source.Count -ne 60){throw 'Unexpected source frame count'}
 $results=@()
 foreach($case in @(
     @{name='irregular-h264';multiplier=1;flags=@()},
-    @{name='irregular-hevc-6x';multiplier=6;flags=@('--hevc','--fg-multiplier','6')},
-    @{name='irregular-mf';multiplier=1;flags=@();forceMf=$true},
-    @{name='irregular-nvenc-fallback';multiplier=1;flags=@();failNvenc=$true}
+    @{name='irregular-hevc-6x';multiplier=6;flags=@('--hevc','--fg-multiplier','6')}
 )){
-    try {
-        if($case.forceMf){$env:VEYRA_TEST_FORCE_MF_ENCODER='1'}
-        if($case.failNvenc){$env:VEYRA_TEST_NVENC_FIRST_OPEN_FAILS='1'}
-        $output=RunExport $case.name $case.flags
-    } finally {
-        Remove-Item Env:VEYRA_TEST_FORCE_MF_ENCODER,Env:VEYRA_TEST_NVENC_FIRST_OPEN_FAILS -ErrorAction SilentlyContinue
-    }
+    $output=RunExport $case.name $case.flags
     $packets=(Probe $output 'v:0' 'packet=pts_time,duration_time' '-show_packets').packets
     if($packets.Count -ne $source.Count*$case.multiplier){throw "$($case.name): frame count mismatch"}
     $maxError=0.0

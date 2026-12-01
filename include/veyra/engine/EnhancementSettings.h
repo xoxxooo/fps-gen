@@ -461,7 +461,7 @@ struct EnhancementSettings {
     // NvVFX Mode: Low=0, Medium=1 (default), High=2; mixed tiers 3-5, see vfgPrimaryMode().
     uint32_t vfgQuality=1;
     // Export target bitrate in Mbps; 0 keeps the encoder's constant-quality
-    // default (NVENC CONSTQP / MFT quality mode). Only the export job consumes
+    // default (the AMF / MFT quality mode). Only the export job consumes
     // it: preview never re-encodes.
     uint32_t exportBitrateMbps=0;
     // Lightroom-aligned colour grade. Live: the engine uploads it per frame, so

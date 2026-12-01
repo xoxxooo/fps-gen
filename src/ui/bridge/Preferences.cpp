@@ -285,7 +285,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"recordRateControl", {0, 2}},
         {"recordQuality", {1, 51}},
         {"recordPreset", {1, 7}},
-        {"recordKeyframe", {1, 10}}, {"recordMultipass", {0, 2}}, {"streamMultipass", {0, 2}},
+        {"recordKeyframe", {1, 10}},
         {"recordAudioKbps", {64, 320}},
         {"recordContainer", {0, 1}},
         {"recordSplitMiB", {0, 1048576}},
@@ -378,9 +378,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    // PushFPS streaming mode: desktop audio and the extra input on / muted.
                                    "mixDesktopOn", "mixDesktopMuted", "mixAuxOn", "mixAuxMuted",
                                    // PushFPS: PushFlow half precision, turned on after PushFlowBench --fp16-probe passed.
-                                   "pushFlowHalf",
-                                   // PushFPS encoder tuning (NVENC): psycho-visual AQ for recordings and streams.
-                                   "recordPsychoAq", "streamPsychoAq"};
+                                   "pushFlowHalf"};
     QVariant stored;
     if (ranges.contains(key)) {
         bool ok = false; const int n = value.toInt(&ok);
@@ -665,8 +663,7 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
                                         "recordWidth", "recordHeight", "recordFit", "recordBitrateKbps", "pushRecordBitrateScale",
                                         "recordAudio", "recordMic", "recordMicDevice", "recordMicTrack",
                                         // PushFPS advanced recording
-                                        "recordAdvanced", "recordRateControl", "recordQuality", "recordPreset", "recordKeyframe", "recordAudioKbps",
-                                        "recordMultipass", "recordPsychoAq"};
+                                        "recordAdvanced", "recordRateControl", "recordQuality", "recordPreset", "recordKeyframe", "recordAudioKbps"};
     if (replayKeys.contains(key)) syncReplay();
     if(key==QLatin1String("hdrFgCompatibility")){
         impl_->presentation.hdrFgCompatibility=impl_->prefBool("hdrFgCompatibility",false);

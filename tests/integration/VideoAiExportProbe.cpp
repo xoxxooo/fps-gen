@@ -1,5 +1,5 @@
 // Diagnostic entry into RTX Video SR (every family, single, double SR and
-// supersample) and VFG through the actual graph + D3D12 NVENC + mux/verify. No
+// supersample) and VFG through the actual graph + hardware encoder + mux/verify. No
 // SR, interpolation or encoding implementation here.
 // Usage: input output [--sr QUALITY] [--target 1440|4k] [--sr-output source|1440|4k]
 //        [--dual-quality Q --dual-target 1440|4k --dual-prescale 720|900|1080|1440]
