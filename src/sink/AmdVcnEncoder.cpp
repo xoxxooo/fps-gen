@@ -174,11 +174,10 @@ bool AmdVcnEncoder::open(gfx::D3D12DeviceContext& ctx, gfx::CommandSlotRing& rin
             uav.Format = plane ? DXGI_FORMAT_R8G8_UNORM : DXGI_FORMAT_R8_UNORM;
             uav.ViewDimension = D3D12_UAV_DIMENSION_TEXTURE2D;
             uav.Texture2D.MipSlice = static_cast<UINT>(plane);
-            if (FAILED(ctx.device()->CreateUnorderedAccessView(slot.nv12.Get(), nullptr, &uav,
-                    cpuHandleOf(convert_, kOutputPoolSlots + 2 * s + plane)))) {
-                error_ = L"NV12 slot UAV creation failed";
-                return false;
-            }
+            // CreateUnorderedAccessView returns void: the descriptor heap write
+            // cannot fail here (the heap was sized and created above).
+            ctx.device()->CreateUnorderedAccessView(slot.nv12.Get(), nullptr, &uav,
+                cpuHandleOf(convert_, kOutputPoolSlots + 2 * s + plane));
         }
         // The AMF D3D12 sync contract (the same one AMD FRC uses): AMF waits
         // on the fence attached to the resource before reading it and raises
@@ -217,16 +216,16 @@ bool AmdVcnEncoder::open(gfx::D3D12DeviceContext& ctx, gfx::CommandSlotRing& rin
 bool AmdVcnEncoder::configure(const EncoderConfig& config) {
     // Static properties (before Init).
     if (hevc_) {
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_FRAMESIZE, amf::AMFSize{amf_int32(width_), amf_int32(height_)});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_FRAMESIZE, AMFConstructSize(amf_int32(width_), amf_int32(height_)));
         encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_USAGE, amf_int64(AMF_VIDEO_ENCODER_HEVC_USAGE_LOW_LATENCY));
         encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_PROFILE, amf_int64(AMF_VIDEO_ENCODER_HEVC_PROFILE_MAIN));
         encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_TIER, amf_int64(AMF_VIDEO_ENCODER_HEVC_TIER_MAIN));
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_ASPECT_RATIO, amf::AMFRatio{1, 1});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_ASPECT_RATIO, AMFConstructRatio(1, 1));
     } else {
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_FRAMESIZE, amf::AMFSize{amf_int32(width_), amf_int32(height_)});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_FRAMESIZE, AMFConstructSize(amf_int32(width_), amf_int32(height_)));
         encoder_->SetProperty(AMF_VIDEO_ENCODER_USAGE, amf_int64(AMF_VIDEO_ENCODER_USAGE_LOW_LATENCY));
         encoder_->SetProperty(AMF_VIDEO_ENCODER_PROFILE, amf_int64(AMF_VIDEO_ENCODER_PROFILE_HIGH));
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_ASPECT_RATIO, amf::AMFRatio{1, 1});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_ASPECT_RATIO, AMFConstructRatio(1, 1));
         // No B frames: low latency, and the outputs then come out in the
         // order the inputs were submitted (the export writer relies on it).
         encoder_->SetProperty(AMF_VIDEO_ENCODER_MAX_CONSECUTIVE_BPICTURES, amf_int64(0));
@@ -276,9 +275,9 @@ bool AmdVcnEncoder::configure(const EncoderConfig& config) {
         }
     }
     if (hevc_)
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_FRAMERATE, amf::AMFRate{fpsNum_, fpsDen_});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_HEVC_FRAMERATE, AMFConstructRate(fpsNum_, fpsDen_));
     else
-        encoder_->SetProperty(AMF_VIDEO_ENCODER_FRAMERATE, amf::AMFRate{fpsNum_, fpsDen_});
+        encoder_->SetProperty(AMF_VIDEO_ENCODER_FRAMERATE, AMFConstructRate(fpsNum_, fpsDen_));
     // One keyframe every keyframeSeconds, counted in frames.
     const uint64_t gop = std::max<uint64_t>(1, (uint64_t(config.keyframeSeconds) * fpsNum_) / std::max(1u, fpsDen_));
     if (hevc_) {
@@ -305,12 +304,14 @@ bool AmdVcnEncoder::configure(const EncoderConfig& config) {
 }
 
 // One ring command list: wait for AMF to be done with the slot (the previous
-// frame's read), run the RgbToNv12 conversion into the slot's two planes,
-// then raise the slot fence so AMF may read the new frame.
+// frame's read), run the RgbToNv12 conversion into the slot's two planes.
+// The fence is raised on the queue once the list is submitted (see encode):
+// a command list cannot wait on or signal a fence, only the queue can.
 bool AmdVcnEncoder::fillSlot(unsigned slot, unsigned frameSlot, bool generated, ID3D12GraphicsCommandList* list) {
     auto& s = slots_[slot];
+    // AMF raises this fence when it no longer reads the slot; the conversion waits for it.
     if (s.fence)
-        list->Wait(s.fence.Get(), fenceValue(s.fence.Get()));
+        if (const UINT64 wait = fenceValue(s.fence.Get())) ring_->queue()->Wait(s.fence.Get(), wait);
     auto* color = generated ? graph_->generatedFrameResource(frameSlot) : graph_->videoFrameResource(frameSlot);
     states_.transition(list, color, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
     states_.transition(list, s.nv12.Get(), D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
@@ -327,9 +328,6 @@ bool AmdVcnEncoder::fillSlot(unsigned slot, unsigned frameSlot, bool generated, 
                   gpuHandleOf(convert_, kOutputPoolSlots + 2 * slot).ptr);
     list->Dispatch((width_ + 15) / 16, (height_ + 15) / 16, 1);
     states_.uavBarrier(list, s.nv12.Get());
-    const UINT64 next = fenceValue(s.fence.Get()) + 1;
-    setFenceValue(s.fence.Get(), next);
-    list->Signal(s.fence.Get(), next);
     states_.transition(list, s.nv12.Get(), D3D12_RESOURCE_STATE_COMMON);
     states_.transition(list, color, D3D12_RESOURCE_STATE_COMMON);
     return true;
@@ -357,6 +355,17 @@ bool AmdVcnEncoder::encode(unsigned frameSlot, bool generated, int64_t pts) {
     if (!ring_->submitAndSignal(ringSlot)) {
         error_ = L"ring submission failed";
         return false;
+    }
+    // The conversion is submitted: raise the slot's fence so AMF may read it
+    // (AMF waits on the value recorded in AMFFenceValueGUID).
+    if (auto& s = slots_[slot]; s.fence) {
+        const UINT64 written = fenceValue(s.fence.Get()) + 1;
+        setFenceValue(s.fence.Get(), written);
+        if (FAILED(ring_->queue()->Signal(s.fence.Get(), written))) {
+            error_ = L"slot fence signal failed";
+            veyra::log::error("amf-vcn", "slot fence signal failed");
+            return false;
+        }
     }
     amf::AMFSurfacePtr surface;
     AMF_RESULT result = context2_->CreateSurfaceFromDX12Native(
@@ -394,7 +403,7 @@ bool AmdVcnEncoder::pullBitstream() {
     amf::AMFDataPtr output;
     if (encoder_->QueryOutput(&output) != AMF_OK || !output) {
         error_ = std::format(L"bitstream drain timed out after {} ms", drainTimeoutMs_);
-        veyra::log::error("amf-vcn", error_);
+        veyra::log::error("amf-vcn", std::format("bitstream drain timed out after {} ms", drainTimeoutMs_));
         return false;
     }
     amf::AMFBufferPtr buffer(output);
