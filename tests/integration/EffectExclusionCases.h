@@ -27,9 +27,8 @@ static int effectExclusionCases(int argc,wchar_t** argv) {
     desc.exclusion.regions[0]={.1f,.1f,.45f,.45f};
     desc.exclusion.regions[2]={.6f,.6f,.9f,.9f,true};
     desc.enableFg=provider!=L"off";
-    desc.fgMultiplier=std::wstring(argv[1]).find(L"6x")!=std::wstring::npos?6:provider==L"vfg"?3:2;
-    if(provider==L"vfg")desc.frameGenerationBackend=engine::FrameGenerationBackend::Vfg;
-    else if(provider==L"anr")desc.frameGenerationBackend=engine::FrameGenerationBackend::Anr;
+    desc.fgMultiplier=std::wstring(argv[1]).find(L"6x")!=std::wstring::npos?6:2;
+    if(provider==L"anr")desc.frameGenerationBackend=engine::FrameGenerationBackend::Anr;
     else if(provider==L"fsr")desc.frameGenerationBackend=engine::FrameGenerationBackend::Fsr;
     else if(provider==L"xess")desc.frameGenerationBackend=engine::FrameGenerationBackend::XeSS;
     if(ok)ok=raw.initialize(control)&&raw.createViews()&&graph.initialize(desc)&&graph.createViews();

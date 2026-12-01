@@ -1,5 +1,4 @@
 #include "veyra/pipeline/VfxSrBackend.h"
-#include "veyra/pipeline/VfgBackend.h"
 #include "veyra/engine/EnhancementSettings.h"
 #include "veyra/gfx/D3D12DeviceContext.h"
 #include "veyra/Log.h"
@@ -34,11 +33,27 @@ bool hr(HRESULT value,const char* operation){
     if(SUCCEEDED(value))return true;
     log::error("vfx-sr",std::format("{} HRESULT=0x{:08X}",operation,unsigned(value)));return false;
 }
+// The runtime directory the NVIDIA VFX SDK components load from: the user's
+// override first, then the install-relative choices (the VFX SR runtime lives
+// beside the frame generation one; the frame generation backend that used to
+// own this helper is gone from this fork).
+std::wstring runtimeDirectory(const std::wstring& root){
+    std::array<wchar_t,32768> overridePath{};
+    const auto size=GetEnvironmentVariableW(L"VEYRA_VFG_RUNTIME",overridePath.data(),DWORD(overridePath.size()));
+    if(size){
+        if(size>=overridePath.size()||!fs::path(overridePath.data()).is_absolute())return {};
+        return fs::path(overridePath.data()).lexically_normal().wstring();
+    }
+    if(!fs::path(root).is_absolute())return {};
+    const std::array<fs::path,3> choices={fs::path(root)/L"vfg",fs::path(root).parent_path()/L"nvidia-vfg",fs::path(root)};
+    for(const auto& directory:choices)if(regularFile(directory/L"NVVideoEffects.dll"))return directory.lexically_normal().wstring();
+    return choices[0].lexically_normal().wstring();
+}
 }
 
 bool VfxSrBackend::runtimeAvailable(const std::wstring& root){
 #ifdef VEYRA_HAVE_CUDA_DRIVER_HEADERS
-    const fs::path directory=VfgBackend::runtimeDirectory(root);
+    const fs::path directory=runtimeDirectory(root);
     if(directory.empty())return false;
     for(auto name:{L"NVVideoEffects.dll",L"NVCVImage.dll",L"nvngxruntime.dll",L"cudart64_12.dll",L"nvVFXVideoSuperRes.dll",L"nvngx_vsr.dll"})
         if(!regularFile(directory/name))return false;
@@ -200,7 +215,7 @@ bool VfxSrBackend::initialize(gfx::D3D12DeviceContext& context,const std::wstrin
     // after the completion signal (2026-11-05: black first frames, outputs 1-4
     // frames late with repeats and skips; aligned on every frame once blocking).
     if(!p.cu(p.cuStreamCreateFn(&p.stream,CU_STREAM_DEFAULT),"cuStreamCreate"))return false;
-    const fs::path runtime=VfgBackend::runtimeDirectory(root);
+    const fs::path runtime=runtimeDirectory(root);
     HMODULE core=nullptr,image=nullptr;
     for(auto name:{L"cudart64_12.dll",L"NVCVImage.dll",L"nvngxruntime.dll",L"NVVideoEffects.dll",L"nvVFXVideoSuperRes.dll"}){
         auto dll=load(runtime/name);if(!dll)return false;p.libraries.push_back(dll);

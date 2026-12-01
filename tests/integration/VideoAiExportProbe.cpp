@@ -1,6 +1,9 @@
 // Diagnostic entry into RTX Video SR (every family, single, double SR and
-// supersample) and VFG through the actual graph + hardware encoder + mux/verify. No
-// SR, interpolation or encoding implementation here.
+// supersample) and frame generation through the actual graph + hardware encoder
+// + mux/verify. No SR, interpolation or encoding implementation here. The
+// --vfg / --vfg-quality flags predate the fork's removal of the NVIDIA VFG
+// backend; the settings they set run as PushFlow (describeStages remaps them,
+// the multiplier is capped at 4X and the tier at Quality).
 // Usage: input output [--sr QUALITY] [--target 1440|4k] [--sr-output source|1440|4k]
 //        [--dual-quality Q --dual-target 1440|4k --dual-prescale 720|900|1080|1440]
 //        [--vfg M [--vfg-quality Q]] [--frames N]

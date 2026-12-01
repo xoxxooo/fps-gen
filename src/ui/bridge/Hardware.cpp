@@ -66,15 +66,6 @@ QString engineAdapterDriverVersion(){
     }
     return cached;
 }
-// The menu checks the same adapter as the engine. The native backend then
-// verifies CUDA compute capability and the exact adapter LUID.
-bool vfgHardwarePossible(){
-    const auto* d=engineAdapterDesc();
-    if(!d)return false;
-    const auto name=QString::fromWCharArray(d->Description);
-    return d->VendorId==0x10DE&&(name.contains(QStringLiteral("GeForce RTX 30"),Qt::CaseInsensitive)||name.contains(QStringLiteral("GeForce RTX 40"),Qt::CaseInsensitive)||
-        name.contains(QStringLiteral("GeForce RTX 50"),Qt::CaseInsensitive)||name.contains(QStringLiteral("Ada"),Qt::CaseInsensitive)||name.contains(QStringLiteral("Blackwell"),Qt::CaseInsensitive));
-}
 unsigned normalizeFgMultiplier(unsigned value,engine::FrameGenerationBackend backend,unsigned cap){
     value=std::clamp(value,2u,cap);
     return backend==engine::FrameGenerationBackend::Dlss&&value==5?4u:value;
@@ -131,7 +122,7 @@ static QVariantMap scanEffectCapabilities() {
     }
     add("sr0", H::Nvidia, exists(nr / "nvngx_dlss.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
     for (int i = 1; i <= 4; ++i) add("sr" + QString::number(i), H::Nvidia, exists(nr / "nvngx_vsr.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
-    // RTX Video SR high bitrate / streaming: Video Effects VideoSuperRes, from the VFG runtime directory.
+    // RTX Video SR high bitrate / streaming: Video Effects VideoSuperRes, from its own runtime directory.
     const bool vfxSr = pipeline::VfxSrBackend::runtimeAvailable(nr.wstring());
     for (int q : {16, 17, 18, 19}) add("sr" + QString::number(q), H::Nvidia, vfxSr, QObject::tr("需要 NVIDIA RTX 显卡"));
     for (int q : {21, 23}) add("sr" + QString::number(q), H::NvidiaAmpere, vfxSr, QObject::tr("需要 NVIDIA RTX 30 及更新显卡"));
@@ -144,7 +135,6 @@ static QVariantMap scanEffectCapabilities() {
         ngx::AnrProvider::available(nr.wstring()) ? QObject::tr("需要支持 DirectX 12 的硬件显卡")
                                                   : QObject::tr("先在 设置 → 组件与许可 中安装 Apex 的 ANR"));
     add("dlss", H::Nvidia, exists(nr / "nvngx_dlssg.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
-    add("vfg", H::Vfg, pipeline::VfgBackend::runtimeAvailable(nr.wstring()), QObject::tr("需要 NVIDIA RTX 30 / 40 / 50（30 系为实验兼容）"));
     add("xess", H::CrossVendor, exists(data / "intel/experimental/libxess_fg.dll") && exists(data / "intel/experimental/libxell.dll"), QObject::tr("需要支持 DirectX 12 的硬件显卡"));
     add("fsr3", H::CrossVendor, fsrLoader && exists(fsr / "amd_fidelityfx_framegeneration_dx12.dll"), QObject::tr("需要支持 DirectX 12 的硬件显卡"));
     add("fsr4", H::Fsr4, fsrLoader && exists(fsr / "amd_fidelityfx_framegeneration_dx12.dll"), QObject::tr("需要 AMD RX 9000"));
@@ -208,7 +198,7 @@ QString disableUnavailableEffects(engine::ChainConfiguration& configuration) {
     const auto caps = currentEffectCapabilities();
     const auto available = [&](const char* id) { return caps.value(id).toMap().value("available").toBool(); };
     const engine::FrameGenerationAvailability fgAvailable{
-        available("dlss"),available("xess"),available("fsr3"),available("fsr4"),available("vfg"),available("anr"),available("amdfrc"),available("pushflow")};
+        available("dlss"),available("xess"),available("fsr3"),available("fsr4"),false,available("anr"),available("amdfrc"),available("pushflow")};
     QStringList reasons;
     const auto sanitize = [&](engine::EffectChain& chain, engine::ChainGlobalSettings& globals) {
         // Also migrate disabled stages: keeping an unavailable DLSS selection

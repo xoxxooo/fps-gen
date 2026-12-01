@@ -11,7 +11,7 @@ QString QmlPlayerBridge::fgBackendName() const {
     case engine::FrameGenerationBackend::XeSS:return QStringLiteral("xess");
     case engine::FrameGenerationBackend::Fsr:return QStringLiteral("fsr3");
     case engine::FrameGenerationBackend::Fsr4:return QStringLiteral("fsr4");
-    case engine::FrameGenerationBackend::Vfg:return QStringLiteral("vfg");
+    case engine::FrameGenerationBackend::Vfg:return QStringLiteral("pushflow"); // legacy saved choice: runs as PushFlow
     case engine::FrameGenerationBackend::Anr:return QStringLiteral("anr");
     case engine::FrameGenerationBackend::AmdFrc:return QStringLiteral("amdfrc");
     case engine::FrameGenerationBackend::PushFlow:return QStringLiteral("pushflow");
@@ -42,12 +42,6 @@ QVariantList QmlPlayerBridge::fgBackendChoices() const {
 QString QmlPlayerBridge::fgProviderText() const {
     if(fgBackendName()==QLatin1String("anr"))return tr("Apex Neural Rendering · 2X～6X · 视频估算输入，效果与速度以实际运行结果为准");
     const auto& s=impl_->snapshot;
-    if(fgBackendName()==QLatin1String("vfg")){
-        if(!vfgHardwarePossible())return tr("VFG 需要 NVIDIA RTX 30 / 40 / 50（30 系为实验兼容）");
-        if(!effectCapabilities().value("vfg").toMap().value("available").toBool())return tr("未找到 VFG 运行组件，请在组件页核对路径");
-        if(effectGpu().ampere)return tr("RTX 30 VFG 为实验兼容，复用现有模型；支持 2X～8X，实际画质与速度需实卡验证");
-        return tr("VFG 支持 2X～8X 和低 / 中 / 高质量；6X～8X 为实验档，高倍高质量会增加处理时间");
-    }
     if(engine::fsrFrameGeneration(s.applied.frameGenerationBackend)&&s.applied.multiplier>1&&!s.fsrProviderVersion.empty())
         return tr("实际运行：FSR %1 · 2X").arg(QString::fromStdString(s.fsrProviderVersion));
     if(fgBackendName()==QLatin1String("pushflow"))
@@ -84,14 +78,10 @@ void QmlPlayerBridge::setFgBackendName(const QString& value) {
                     : value == QLatin1String("xess") ? engine::FrameGenerationBackend::XeSS
                     : value == QLatin1String("fsr3") ? engine::FrameGenerationBackend::Fsr
                     : value == QLatin1String("fsr4") ? engine::FrameGenerationBackend::Fsr4
-                    : value == QLatin1String("vfg") ? engine::FrameGenerationBackend::Vfg
                     : value == QLatin1String("amdfrc") ? engine::FrameGenerationBackend::AmdFrc
                     : value == QLatin1String("pushflow") ? engine::FrameGenerationBackend::PushFlow
                     : engine::FrameGenerationBackend::Dlss;
     if (s.frameGenerationBackend == want) return;
-    if(want==engine::FrameGenerationBackend::Vfg&&(!vfgHardwarePossible()||!pipeline::VfgBackend::runtimeAvailable(runtime::localRuntimeDirectory().wstring()))){
-        emit notice(!vfgHardwarePossible()?tr("VFG 需要 NVIDIA RTX 30 / 40 / 50（30 系为实验兼容）"):tr("未找到 VFG 运行组件，请在组件页核对路径"),true);emit settingsChanged();return;
-    }
     if (want == engine::FrameGenerationBackend::Fsr4 && !fsr4Possible()) {
         // Keep the previous choice; the menu snaps back to it.
         emit notice(tr("FSR 4 ML 补帧只支持 AMD RX 9000 显卡，当前显卡不能使用，已保持原来的补帧方式"), true);
@@ -104,7 +94,7 @@ void QmlPlayerBridge::setFgBackendName(const QString& value) {
     auto& chain = impl_->chain;
     const auto beforeMultiplier = chain.fgMultiplier;
     const int cap = want == engine::FrameGenerationBackend::XeSS ? xessCeiling(impl_->snapshot)
-                  : engine::twoXFrameGeneration(want) ? 2 : want==engine::FrameGenerationBackend::Vfg?8:want==engine::FrameGenerationBackend::PushFlow?4:6;
+                  : engine::twoXFrameGeneration(want) ? 2 : want==engine::FrameGenerationBackend::PushFlow?4:6;
     chain.fgMultiplier=normalizeFgMultiplier(chain.fgMultiplier,want,uint32_t(cap));
     const bool clamped = chain.fgMultiplier != beforeMultiplier;
     if(!impl_->commit(s)){
@@ -159,7 +149,7 @@ int QmlPlayerBridge::vfgQuality()const{return int(settings().vfgQuality);}
 void QmlPlayerBridge::setVfgQuality(int value){
     if(value<0||uint32_t(value)>=engine::kVfgQualityCount)return;auto s=settings();if(s.vfgQuality==uint32_t(value))return;
     s.vfgQuality=uint32_t(value);
-    if(!impl_->commit(s)){emit notice(tr("VFG 质量设置未被接受，原设置保留"),true);return;}
+    if(!impl_->commit(s)){emit notice(tr("补帧档位设置未被接受，原设置保留"),true);return;}
     emit settingsChanged();emitChainChanged();
 }
 
@@ -241,16 +231,6 @@ void QmlPlayerBridge::setDlssgLite(bool value) {
     if (!impl_->commit(std::move(s))) { emit notice(tr("引擎未接受 DLSS 性能模式，原设置保留"), true); return; }
     impl_->prefs[QStringLiteral("dlssgPerformance")] = value;
     if (!impl_->savePrefs()) veyra::log::warn("ui-prefs", "DLSS performance mode not saved");
-    emit settingsChanged();
-}
-bool QmlPlayerBridge::vfgAutoRegulate() const { return settings().vfgAutoRegulate; }
-void QmlPlayerBridge::setVfgAutoRegulate(bool value) {
-    auto s = settings();
-    if (s.vfgAutoRegulate == value) return;
-    s.vfgAutoRegulate = value;
-    if (!impl_->commit(std::move(s))) { emit notice(tr("引擎未接受 VFG 自动调控，原设置保留"), true); return; }
-    impl_->prefs[QStringLiteral("vfgAutoRegulate")] = value;
-    if (!impl_->savePrefs()) veyra::log::warn("ui-prefs", "VFG auto regulation not saved");
     emit settingsChanged();
 }
 // PushFPS adaptive multiplier: a live per-pair choice, never a graph rebuild.
@@ -518,7 +498,7 @@ void QmlPlayerBridge::maybeApplyFgAutoMultiplier() {
 
 void QmlPlayerBridge::setFgAutoMultiplier(bool value) {
     if (!fgAutoMultiplierAvailable()) {
-        if (value) emit notice(tr("自动倍率只支持 DLSS 帧生成和 NVIDIA VFG"), true);
+        if (value) emit notice(tr("自动倍率目前只支持 DLSS 帧生成"), true);
         return;
     }
     if (impl_->chain.fgAutoMultiplier == value) return;

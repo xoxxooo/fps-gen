@@ -375,10 +375,6 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             const bool on = p.value(QStringLiteral("dlssgPerformance")).toBool();
             if (s.dlssgLite != on) { s.dlssgLite = on; changed = true; }
         }
-        if (p.contains(QStringLiteral("vfgAutoRegulate"))) {
-            const bool on = p.value(QStringLiteral("vfgAutoRegulate")).toBool();
-            if (s.vfgAutoRegulate != on) { s.vfgAutoRegulate = on; changed = true; }
-        }
         if (p.contains(QStringLiteral("pacingRepair"))) {
             const bool on = p.value(QStringLiteral("pacingRepair")).toBool();
             if (s.pacingRepair != on) { s.pacingRepair = on; changed = true; }
@@ -506,7 +502,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         if (settings().frameGenerationBackend == engine::FrameGenerationBackend::PushFlow) {
             const auto caps = effectCapabilities();
             QString chosen;
-            for (const char* name : {"vfg", "dlss", "fsr4", "fsr3", "xess", "anr", "amdfrc"}) {
+            for (const char* name : {"dlss", "fsr4", "fsr3", "xess", "anr", "amdfrc"}) {
                 if (!caps.value(QLatin1String(name)).toMap().value("available").toBool()) continue;
                 setFgBackendName(QLatin1String(name));
                 if (settings().frameGenerationBackend != engine::FrameGenerationBackend::PushFlow) { chosen = QLatin1String(name); break; }

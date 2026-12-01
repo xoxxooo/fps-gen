@@ -4,8 +4,8 @@
 // Check my setup: looks at the running picture and says what costs quality, smoothness or sound,
 // with the one change that answers each (PushDiagnose.js has the rules; this file has the words and
 // the changes). Most reports of a soft or broken picture came down to a setting nobody had chosen:
-// AI picture enhancement worked out at 1080p on a 4K picture, NVIDIA VFG on its standard model, a
-// target the screen cannot show. Nothing here changes a setting until its button is pressed, every
+// AI picture enhancement worked out at 1080p on a 4K picture, frame generation on a lower model
+// tier, a target the screen cannot show. Nothing here changes a setting until its button is pressed, every
 // change can be taken back from the same row, and a change with a price says the price.
 //
 // How it reads: the live figures are sampled once a second, `sampleCount` times, and their mean is
@@ -64,7 +64,6 @@ DialogLayer {
             flowQuality: veyra.flowQuality !== undefined ? Number(veyra.flowQuality) : -1,
             flowHalfPossible: Number(veyra.opticalFlowChoice) === 1 && veyra.amdFlowHalf !== undefined,
             flowHalf: veyra.amdFlowHalf === true,
-            vfgQuality: Number(veyra.vfgQuality),
             pushFlowTier: Number(veyra.vfgQuality),
             pushFlowMotion: Number(veyra.preferences.pushFlowMotion || 0),
             pushFlowP95Ms: Diagnose.mean(stats, "pushFlowP95Ms", 0),
@@ -146,7 +145,6 @@ DialogLayer {
         case "enhance-small": return qsTr("AI 画质增强按 1080p 计算，画面是 %1p").arg(f.height)
         case "upscale-off": return qsTr("画面是 %1p，屏幕是 %2p").arg(f.height).arg(f.screen)
         case "fsr-lighter": return qsTr("FSR 的运动估算可以更省")
-        case "vfg-quality": return qsTr("NVIDIA VFG 用的是「%1」质量").arg(diag.tierName(f.tier))
         case "pushflow-room": return qsTr("PushFlow 还有余量：只用了每帧时间的 %1%").arg(f.percent)
         case "fg-off": return qsTr("补帧没有开")
         case "target-above-screen": return qsTr("目标是 %1 FPS，这块屏幕是 %2 Hz").arg(f.target).arg(f.hz)
@@ -168,7 +166,6 @@ DialogLayer {
         case "enhance-small": return qsTr("增强的结果被放大后贴回画面，所以会发糊、有颗粒。按画面的完整大小计算更清晰，也更吃显卡；帧率掉了就换回来")
         case "upscale-off": return qsTr("全屏时画面只是被拉大到屏幕大小，所以看起来发软。开启放大后由显卡把画面放大到屏幕分辨率，更清晰，也更吃显卡；帧率掉了就关掉")
         case "fsr-lighter": return qsTr("FSR 补帧前，PushFPS 先从画面里估算运动。改用更省的估算后每帧少占显卡，中低端显卡更容易跟上；物体边缘会粗一些，看起来变差就撤销")
-        case "vfg-quality": return qsTr("「高」在物体边缘、头部和细小物体上更稳，每帧也更吃显卡。帧率掉了就换回来")
         case "pushflow-room": return qsTr("可以试试「%1」档：运动在更大的画面上估算，物体边缘更干净。显卡跟不上时 PushFPS 会自己降回来").arg(diag.flowTierName(f.tier + 1))
         case "fg-off": return qsTr("现在看到的是主机原本的帧率。在快速设置里选一个目标帧率就会开启")
         case "target-above-screen": return qsTr("屏幕显示不了更多，PushFPS 会按 %1 FPS 输出。可以在 Windows 显示设置里把刷新率调高，或换一个目标").arg(f.hz)
@@ -189,7 +186,6 @@ DialogLayer {
         case "enhance-small": return (f.offer || []).map(id => ({ label: id === 1 ? qsTr("完整大小") : "1440p", arg: id }))
         case "upscale-off": return [{ label: qsTr("开启放大"), arg: 1 }]
         case "fsr-lighter": return [{ label: qsTr("改用更省的运动估算"), arg: 0 }]
-        case "vfg-quality": return [{ label: qsTr("改用「高」"), arg: 2 }]
         case "pushflow-room": return [{ label: qsTr("试试「%1」").arg(diag.flowTierName(f.tier + 1)), arg: f.tier + 1 }]
         case "capture-compressed":
         case "no-sound": return [{ label: qsTr("打开采集设置"), arg: 0 }]
@@ -254,7 +250,6 @@ DialogLayer {
             diag.remember(f.id, before)
             break
         }
-        case "vfg-quality":
         case "pushflow-room": {
             const before = Number(veyra.vfgQuality)
             veyra.vfgQuality = Number(arg)
@@ -302,7 +297,7 @@ DialogLayer {
             if (Number(veyra.videoSrQuality) !== before.quality) veyra.videoSrQuality = before.quality
             if (before.target >= 1 && Number(veyra.srTargetIndex) !== before.target) veyra.srTargetIndex = before.target
         }
-        else if (f.id === "vfg-quality" || f.id === "pushflow-room") veyra.vfgQuality = Number(before)
+        else if (f.id === "pushflow-room") veyra.vfgQuality = Number(before)
         else if (f.id === "latency-queue") {
             if (veyra.nvidiaLowLatencyAvailable === true) veyra.nvidiaLowLatency = before.nvidia
             else veyra.fgLowQueue = before.queue

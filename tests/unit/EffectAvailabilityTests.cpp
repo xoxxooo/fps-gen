@@ -32,10 +32,8 @@ int main() {
     verify(!hardwareSupports(HardwareEffect::Fsr4,rdna3Gpu));
     verify(!hardwareSupports(HardwareEffect::NvidiaNrSf,rdna3Gpu));
     EffectGpu ampereGpu{};ampereGpu.vendor=0x10DE;ampereGpu.rtx=true;ampereGpu.ampere=true;
-    verify(hardwareSupports(HardwareEffect::Vfg,ampereGpu));
     verify(!hardwareSupports(HardwareEffect::NvidiaNr50,ampereGpu));
-    ampereGpu.vendor=0x1002;verify(!hardwareSupports(HardwareEffect::Vfg,ampereGpu));
-    // Both merge sides use Ampere: VFG compatibility and streaming Video SR.
+    // The Ampere gate serves the streaming Video SR side of the merge.
     ampereGpu.vendor=0x10DE;
     verify(hardwareSupports(HardwareEffect::NvidiaAmpere,ampereGpu));
     verify(hardwareSupports(HardwareEffect::NvidiaAmpere,devices[1]));

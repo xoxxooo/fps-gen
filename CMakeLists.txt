@@ -416,8 +416,6 @@ veyra_add_compute_shader(veyra_shader_flow_adapt FlowAdapt)
 veyra_add_compute_shader(veyra_shader_flow_refine FlowRefine)
 veyra_add_compute_shader(veyra_shader_flow_fill FlowFill)
 veyra_add_compute_shader(veyra_shader_flow_claim FlowClaim)
-# VfgShotChange: per-pair shot-change test for VFG (replaces the SDK's automatic one).
-veyra_add_compute_shader(veyra_shader_vfg_shot_change VfgShotChange)
 veyra_add_compute_shader(veyra_shader_rgb_nv12 RgbToNv12)
 veyra_add_compute_shader(veyra_shader_virtual_camera_nv12 VirtualCameraNv12)
 
@@ -495,8 +493,6 @@ add_library(veyra_pipeline STATIC
   src/pipeline/AmdHipPreflight.cpp
   src/pipeline/LmxxfNrBackend.cpp
   src/pipeline/Rdna3NrBackend.cpp
-  src/pipeline/VfgBackend.cpp
-  src/pipeline/VfgAmpereCompat.cpp
   src/pipeline/VfxSrBackend.cpp
 )
 veyra_apply_warnings(veyra_pipeline)
@@ -507,7 +503,7 @@ target_compile_definitions(veyra_pipeline PUBLIC
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
   VEYRA_SHADER_DIR="${CMAKE_BINARY_DIR}/shaders")
 target_include_directories(veyra_pipeline PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
-set(VEYRA_CUDA_DRIVER_INCLUDE_DIR "" CACHE PATH "External CUDA driver headers for native VFG (never vendored)")
+set(VEYRA_CUDA_DRIVER_INCLUDE_DIR "" CACHE PATH "External CUDA driver headers for the vendor Video SR backends (never vendored)")
 if(EXISTS "${VEYRA_CUDA_DRIVER_INCLUDE_DIR}/cuda.h")
   target_include_directories(veyra_pipeline PRIVATE "${VEYRA_CUDA_DRIVER_INCLUDE_DIR}")
   target_compile_definitions(veyra_pipeline PRIVATE VEYRA_HAVE_CUDA_DRIVER_HEADERS=1)
@@ -651,13 +647,6 @@ target_compile_definitions(veyra_pipeline_tests PRIVATE
   UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(veyra_pipeline_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_link_libraries(veyra_pipeline_tests PRIVATE veyra_pipeline)
-add_executable(veyra_vfg_gpu_tests tests/integration/VfgGpuTests.cpp)
-target_compile_features(veyra_vfg_gpu_tests PRIVATE cxx_std_20)
-target_link_libraries(veyra_vfg_gpu_tests PRIVATE veyra_pipeline)
-add_executable(veyra_vfg_ampere_tests tests/unit/VfgAmpereTests.cpp)
-target_compile_features(veyra_vfg_ampere_tests PRIVATE cxx_std_20)
-target_compile_options(veyra_vfg_ampere_tests PRIVATE /utf-8)
-target_link_libraries(veyra_vfg_ampere_tests PRIVATE veyra_pipeline)
 
 add_executable(veyra_scene_tests
   tests/unit/SceneCadenceTests.cpp
@@ -856,7 +845,7 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
 
   # veyra_sources: product input sources (Playbook R3/R7). MediaFileSource
   # composes veyra_media; no second decode implementation exists.
-  add_dependencies(veyra_pipeline veyra_shader_push_overlay veyra_shader_push_overlay_fill veyra_shader_push_overlay_compose veyra_shader_push_hud_lock_update veyra_shader_push_hud_lock_compose veyra_shader_push_hud_still veyra_shader_push_compare_sbs veyra_shader_push_compare_vertical veyra_shader_push_compare_raw veyra_shader_push_compare_overlay veyra_shader_push_layer_blend veyra_shader_push_canvas_convert veyra_shader_push_ambient_down veyra_shader_push_ambient_blur veyra_shader_effect_exclusion veyra_shader_sr_resolve veyra_shader_nr_downsample veyra_shader_nr_residual veyra_shader_nr_temporal veyra_shader_nr_hold veyra_shader_nr_reuse_compose veyra_shader_nr_reuse_warp veyra_shader_flow_adapt veyra_shader_flow_refine veyra_shader_flow_fill veyra_shader_flow_claim veyra_shader_vfg_shot_change)
+  add_dependencies(veyra_pipeline veyra_shader_push_overlay veyra_shader_push_overlay_fill veyra_shader_push_overlay_compose veyra_shader_push_hud_lock_update veyra_shader_push_hud_lock_compose veyra_shader_push_hud_still veyra_shader_push_compare_sbs veyra_shader_push_compare_vertical veyra_shader_push_compare_raw veyra_shader_push_compare_overlay veyra_shader_push_layer_blend veyra_shader_push_canvas_convert veyra_shader_push_ambient_down veyra_shader_push_ambient_blur veyra_shader_effect_exclusion veyra_shader_sr_resolve veyra_shader_nr_downsample veyra_shader_nr_residual veyra_shader_nr_temporal veyra_shader_nr_hold veyra_shader_nr_reuse_compose veyra_shader_nr_reuse_warp veyra_shader_flow_adapt veyra_shader_flow_refine veyra_shader_flow_fill veyra_shader_flow_claim)
   add_library(veyra_sources STATIC
     src/source/NativeCaptureSink.cpp
     src/source/MediaFileSource.cpp
@@ -2084,10 +2073,6 @@ add_executable(veyra_sr_reconstruction_tests tests/integration/SrReconstructionT
   target_compile_options(veyra_push_part_writer_tests PRIVATE /utf-8)
   target_include_directories(veyra_push_part_writer_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include ${FFMPEG_INCLUDE_DIRS})
   target_link_libraries(veyra_push_part_writer_tests PRIVATE ${FFMPEG_LIBRARIES})
-  add_executable(veyra_vfg_export_probe tests/integration/VfgExportProbe.cpp)
-  target_compile_features(veyra_vfg_export_probe PRIVATE cxx_std_20)
-  target_compile_options(veyra_vfg_export_probe PRIVATE /utf-8)
-  target_link_libraries(veyra_vfg_export_probe PRIVATE veyra_engine)
   add_executable(veyra_video_ai_export_probe tests/integration/VideoAiExportProbe.cpp)
   target_compile_features(veyra_video_ai_export_probe PRIVATE cxx_std_20)
   target_compile_options(veyra_video_ai_export_probe PRIVATE /utf-8)
@@ -2108,12 +2093,6 @@ target_link_options(veyra_hdr_tuning_tests PRIVATE /STACK:33554432)
   target_link_libraries(veyra_anr_settings_tests PRIVATE veyra_base)
   target_compile_options(veyra_anr_settings_tests PRIVATE /utf-8)
   target_compile_definitions(veyra_anr_settings_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-  add_executable(veyra_vfg_settings_tests tests/unit/VfgSettingsTests.cpp src/engine/PresetLibrary.cpp src/engine/PresetStore.cpp src/engine/EffectChain.cpp)
-  target_compile_features(veyra_vfg_settings_tests PRIVATE cxx_std_20)
-  target_compile_options(veyra_vfg_settings_tests PRIVATE /utf-8)
-  target_compile_definitions(veyra_vfg_settings_tests PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
-  target_include_directories(veyra_vfg_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-  target_link_libraries(veyra_vfg_settings_tests PRIVATE veyra_base)
   add_executable(veyra_video_ai_settings_tests tests/unit/VideoAiSettingsTests.cpp src/engine/PresetLibrary.cpp src/engine/PresetStore.cpp src/engine/EffectChain.cpp)
   target_compile_features(veyra_video_ai_settings_tests PRIVATE cxx_std_20)
   target_compile_options(veyra_video_ai_settings_tests PRIVATE /utf-8)

@@ -871,7 +871,7 @@ Item {
             verify(!tile.primary, "grey before Optimise for my PC has run (green would look already on)")
             veyra.setPreference("pushBenchmark", JSON.stringify({ v: 3, applied: false, best: "" }))
             verify(!tile.primary, "grey when nothing was applied or it was undone")
-            veyra.setPreference("pushBenchmark", JSON.stringify({ v: 3, applied: true, best: "VFG 4X" }))
+            veyra.setPreference("pushBenchmark", JSON.stringify({ v: 3, applied: true, best: "PushFlow 4X" }))
             verify(tile.primary, "green while the optimised settings are kept")
             veyra.setPreference("pushBenchmark", "{not json")
             verify(!tile.primary)
@@ -1243,7 +1243,7 @@ Item {
         // Hold's, and the row says what the engine says.
         function test_subtitle_hold_is_off_unless_switched_on() {
             const was = veyra.fgBackendName
-            veyra.fgEnabled = true; veyra.fgMultiplier = 2; veyra.fgBackendName = "vfg"
+            veyra.fgEnabled = true; veyra.fgMultiplier = 2; veyra.fgBackendName = "pushflow"
             const row = control("pushfps-subtitle-row"), sw = control("pushfps-subtitle")
             verify(row.visible, "on the home page, in the HUD section")
             verify(!row.on && !sw.checked, "off by default")
@@ -1270,7 +1270,7 @@ Item {
         // Crosshair Hold: off unless switched on, its own switch, and it says when the method chosen cannot use it.
         function test_crosshair_hold_is_off_unless_switched_on() {
             const was = veyra.fgBackendName
-            veyra.fgEnabled = true; veyra.fgMultiplier = 2; veyra.fgBackendName = "vfg"
+            veyra.fgEnabled = true; veyra.fgMultiplier = 2; veyra.fgBackendName = "pushflow"
             const row = control("pushfps-crosshair-row"), sw = control("pushfps-crosshair")
             verify(row.visible, "on the home page, in the HUD section")
             // Nothing saved: off, and it says so.
@@ -1299,14 +1299,14 @@ Item {
             veyra.liveStats = ({ running: true, crosshairHoldState: 1, crosshairHoldPixels: 240 }); quick.liveStats = veyra.liveStats
             // Every method the graph runs itself takes it (the list engine/GraphDescription.h crosshairHoldMethod
             // holds); with the one that cannot it says so, and the choice is kept.
-            for (const own of ["vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"]) { veyra.fgBackendName = own; verify(row.methodOk, own); compare(row.hint, running, own) }
+            for (const own of ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"]) { veyra.fgBackendName = own; verify(row.methodOk, own); compare(row.hint, running, own) }
             for (const method of ["anr"]) {
                 veyra.fgBackendName = method
                 verify(!row.methodOk, method)
                 verify(row.hint !== running && row.hint !== looking && row.hint !== waiting && row.hint !== off, method + ": it says that this method cannot use it")
                 verify(sw.checked, method + ": the choice itself is kept")
             }
-            veyra.fgBackendName = "vfg"
+            veyra.fgBackendName = "pushflow"
             // It is its own switch: neither Live HUD Lock nor the still rule is touched by it.
             compare(veyra.hudLock, false); verify(veyra.preferences.pushHudStill !== true)
             // Switched off again it is saved as off.
@@ -1374,7 +1374,7 @@ Item {
             const row = control("pushfps-fg-backend-row"), pick = control("pushfps-fg-backend")
             veyra.fgBackendChoices = [{ id: "fsr3", label: "FSR 3.1" }]
             verify(!quick.compactPro && !row.visible, "one method: nothing to choose")
-            veyra.fgBackendChoices = [{ id: "pushflow", label: "PushFlow" }, { id: "fsr3", label: "FSR 3.1" }, { id: "vfg", label: "VFG", disabled: true }]
+            veyra.fgBackendChoices = [{ id: "pushflow", label: "PushFlow" }, { id: "fsr3", label: "FSR 3.1" }, { id: "xess", label: "XeSS", disabled: true }]
             compare(quick.methodsOffered, 2, "a method this card cannot run is not counted")
             verify(row.visible)
             veyra.fgBackendName = "fsr3"; veyra.fgProviderText = "FSR"; veyra.amdNrGpu = false

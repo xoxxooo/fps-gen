@@ -176,7 +176,7 @@ Item {
             tryVerify(function() { return panel.visible && !page.sideCollapsed }, 3000)
         }
         // 4.3.1: the motion source row is there for every method. For the methods that work out the motion
-        // themselves it is greyed out and says so, instead of being gone (NVIDIA VFG) or doing nothing.
+        // themselves it is greyed out and says so, instead of being gone or doing nothing.
         function test_motion_source_row_stays_and_says_when_it_does_not_apply() {
             page.tab = "fg"
             const row = control(page, "list-fg-motion-row"), seg = control(page, "list-fg-motion")
@@ -186,7 +186,7 @@ Item {
             tryVerify(function() { return row.visible && !row.ownMotion }, 3000)
             const hint = row.hint
             verify(hint.length > 0 && seg.options.length === 2 && seg.options[0].disabled !== true && seg.options[1].disabled !== true, "a choice that can be made")
-            for (const own of ["vfg", "amdfrc", "pushflow"]) {
+            for (const own of ["amdfrc", "pushflow"]) {
                 veyra.fgBackendName = own
                 tryVerify(function() { return row.ownMotion }, 3000, own)
                 verify(row.visible, own + ": the row is still there")
@@ -251,7 +251,7 @@ Item {
             page.tab = "fg"
             const row = control(page, "list-fg-crosshair-row"), sw = control(page, "list-fg-crosshair")
             const was = veyra.fgBackendName
-            veyra.fgBackendName = "vfg"
+            veyra.fgBackendName = "pushflow"
             tryVerify(function() { return row.visible }, 3000)
             verify(veyra.preferences.pushCrosshairHold !== true && !sw.checked, "off unless switched on")
             const off = row.hint

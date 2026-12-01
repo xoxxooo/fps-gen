@@ -35,7 +35,7 @@ bool exportVideo(const std::wstring& input,const std::wstring& output,PlayerOpti
     if(cancel){progress(0,L"导出已取消");return false;}
     std::wstring fgNote;
     if(options.fg&&presentSinkFrameGeneration(options.settings.frameGenerationBackend)){
-        progress(0,L"XeSS 尚未提供可编码的补帧纹理，请为导出选择 FSR、DLSS 或 VFG 补帧");
+        progress(0,L"XeSS 尚未提供可编码的补帧纹理，请为导出选择 FSR、DLSS 或 PushFlow 补帧");
         return false;
     }
     gfx::D3D12DeviceContext ctx;gfx::CommandSlotRing ring;source::MediaFileSource source;pipeline::EnhanceGraph graph(ctx,ring);

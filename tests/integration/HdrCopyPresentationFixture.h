@@ -43,7 +43,6 @@ static bool hdrCopyPresentation(veyra::gfx::D3D12DeviceContext& ctx,veyra::gfx::
         SetWindowPos(window,nullptr,0,0,full?(buffers4k?3840:monitor.rcMonitor.right-monitor.rcMonitor.left):640,full?(buffers4k?2160:monitor.rcMonitor.bottom-monitor.rcMonitor.top):360,SWP_NOZORDER|SWP_NOACTIVATE);
         ShowWindow(window,SW_SHOWNOACTIVATE);
         pipeline::EnhanceGraphDesc desc;desc.sourceWidth=desc.workWidth=640;desc.sourceHeight=desc.workHeight=360;
-        if(GetEnvironmentVariableW(L"VEYRA_TEST_HDR_VFG",nullptr,0)>0){desc.frameGenerationBackend=engine::FrameGenerationBackend::Vfg;desc.vfgAsyncSubmission=true;desc.vfgQuality=1;}
         desc.enableNr=desc.enableSr=false;desc.enableFg=multiplier>1;desc.fgMultiplier=std::max(2u,multiplier);
         desc.hdrInput=desc.hdrOutput=true;desc.captureBitDepth=10;desc.runtimeAbsPath=runtime.wstring();
         ok=graph.initialize(desc)&&graph.createViews()&&presenter.open(ctx,window,graph);

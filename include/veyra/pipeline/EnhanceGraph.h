@@ -54,7 +54,7 @@ struct SwsContext;
 struct NVSDK_NGX_Parameter;
 struct NVSDK_NGX_Handle;
 namespace veyra::guidance { class AmdOpticalFlow; class GpuDisOpticalFlow; }
-namespace veyra::pipeline { class VfgBackend; class VfxSrBackend; }
+namespace veyra::pipeline { class VfxSrBackend; }
 
 namespace veyra::gfx {
 class D3D12DeviceContext;
@@ -169,9 +169,6 @@ struct EnhanceGraphDesc {
     // PushFlow only: PushFlow 2's Dual is asked for. It acts only while Predict does, at 2X: each batch
     // then also carries the two frames a recording takes in place of the ones shown.
     bool pushFlowDual=false;
-    bool vfgAsyncSubmission=false; // preview-only; export retains synchronous SDK verdicts
-    bool vfgAutoRegulate=false;
-    bool vfgFastFallback=false; // live 2X with vfgAutoRegulate: also load the next faster VFG model
     uint64_t settingsRevision=1;
     engine::FlowQuality flowQuality=engine::FlowQuality::Balanced;
     engine::OpticalFlowBackend opticalFlowBackend=engine::OpticalFlowBackend::Nvidia;
@@ -652,8 +649,8 @@ public:
     // (fg_harness --fg-planar-alt verified 5/1/5 alternation keeps correct
     // interpolation positions). The pair keeps its true A/B PTS; only the
     // number of outputs changes, and it is reported as previewFgMultiplier.
-    // Fast: the faster VFG model for this pair, its frame would miss the refresh.
-    // FastForBudget: the same because the budget rejected the chosen model.
+    // Fast / FastForBudget are reserved for a faster-model fallback; no backend
+    // issues them in this fork.
     enum class FgDecision { Skip, Evaluate, Seed, Reduced, Fast, FastForBudget };
     using FgAdmission=std::function<FgDecision(const FrameBatch&,bool warmingHistory)>;
     // `hardwareSurface` carries the decoded texture for paths whose surface
@@ -955,7 +952,6 @@ public:
     void setNrEnabled(bool on);
     void setFgEnabled(bool on) { fgEnabled_ = on && !desc_.stillImage; }
     bool fgCreated() const;
-    bool vfgFastReady() const;
     engine::FailedBackend failedBackend() const { return failedBackend_; }
 
 private:
@@ -967,10 +963,8 @@ private:
     bool initFsrSr();
     bool initNis();
     bool initFsrFg();
-    bool initVfg();
     bool initAmfFrc();
     bool initPushFlow();
-    std::unique_ptr<VfgBackend> vfgBackend_;
     // RTX 40 series: opens the Blackwell-only multi-frame gate in the mapped
     // DLSS-G runtime. Never touched on any other architecture.
     void applyAdaMfgUnlock();

@@ -56,7 +56,7 @@ int wmain(int argc, wchar_t** argv) {
         desc.sourceHeight = desc.workHeight = 360;
         desc.enableNr = desc.enableSr = false; desc.enableFg = true;
         desc.captureBitDepth = 10; desc.fgMultiplier = 2;
-        desc.frameGenerationBackend = round % 2 ? engine::FrameGenerationBackend::Vfg : engine::FrameGenerationBackend::Dlss;
+        desc.frameGenerationBackend = round % 2 ? engine::FrameGenerationBackend::Fsr : engine::FrameGenerationBackend::Dlss;
         desc.runtimeAbsPath = runtime::localRuntimeDirectory().wstring();
         ok = ok && graph.initialize(desc) && graph.createViews() && presenter.open(ctx, window, graph);
         if (!held) held = presenter.swapChainForTest();
@@ -121,7 +121,7 @@ int wmain(int argc, wchar_t** argv) {
         gap = {};
         ok = ok && cadenceBreaks == 0 && generated >= 218 && anomalyPairs == 4 &&
              originalPts && orderedSubframes && visible && realGap;
-        std::cout << "CAPTURE_CADENCE backend=" << (round % 2 ? "VFG" : "DLSS")
+        std::cout << "CAPTURE_CADENCE backend=" << (round % 2 ? "FSR" : "DLSS")
             << " intervalUs=" << intervalUs << " frames=224 cadenceBreaks=" << cadenceBreaks
             << " generated=" << generated << " anomalyPairs=" << anomalyPairs
             << " originalPts=" << originalPts << " orderedSubframes=" << orderedSubframes

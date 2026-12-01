@@ -20,11 +20,11 @@ Item {
         y: 272
         width: 150
         options: [
-            { id: "vfg", label: "NVIDIA VFG 👑 · Best quality · RTX 30 (experimental) / 40 / 50", gold: true },
+            { id: "pushflow", label: "PushFlow · Console frame generation · AMD GPUs", gold: true },
             { id: "anr", label: "ANR FG · Very poor quality · Local experiment", danger: true }
         ]
         value: options[0].label
-        displayValue: "NVIDIA VFG 👑"
+        displayValue: "PushFlow · Console frame generation · AMD GPUs"
     }
     VRow {
         id: row; x: 12; y: 12; width: 285
@@ -44,7 +44,7 @@ Item {
         function test_compact_selection_keeps_full_menu_labels() {
             compare(fgSelect.height, 30)
             compare(fgSelect.valueColor, Theme.warn)
-            compare(fgSelect.selectedOption.id, "vfg")
+            compare(fgSelect.selectedOption.id, "pushflow")
             let popup
             for (const child of fgSelect.data)
                 if (child instanceof VMenu) popup = child

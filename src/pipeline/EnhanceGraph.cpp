@@ -12,7 +12,6 @@
 #include "veyra/pipeline/EnhanceGraph.h"
 #include "veyra/pipeline/Rdna3NrBackend.h"
 #include "veyra/pipeline/AmdNrProvider.h"
-#include "veyra/pipeline/VfgBackend.h"
 #include "veyra/engine/GraphDescription.h"
 #include "veyra/engine/ColorLut.h"
 #include "veyra/engine/EffectChain.h"
@@ -781,7 +780,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     nrEnabled_ = desc.enableNr && !desc.noFeatures && (!desc.noNgx || lmxxfNr_);
     fgEnabled_ = desc.enableFg && !desc.noFeatures && !desc.stillImage &&
         desc.frameGenerationBackend != engine::FrameGenerationBackend::XeSS &&
-        (!desc.noNgx || engine::fsrFrameGeneration(desc.frameGenerationBackend)||desc.frameGenerationBackend==engine::FrameGenerationBackend::Vfg||desc.frameGenerationBackend==engine::FrameGenerationBackend::Anr||
+        (!desc.noNgx || engine::fsrFrameGeneration(desc.frameGenerationBackend)||desc.frameGenerationBackend==engine::FrameGenerationBackend::Anr||
          desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc||desc.frameGenerationBackend==engine::FrameGenerationBackend::PushFlow);
     nvofStandalone_ = desc.enableNvofStandalone && !desc.noFeatures;
     if(desc_.opticalFlowBackend==engine::OpticalFlowBackend::AmdFidelityFx&&desc.amdFlowHalfResolution){nvofW_=std::max(1u,nvofW_/2);nvofH_=std::max(1u,nvofH_/2);}
@@ -816,9 +815,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if(const auto target=desc_.interNrProtectionTarget();target<engine::kMaxNrInstances){
         const auto extent=desc_.nrFullExtent(target);interProtectionBytes=uint64_t(extent.width)*extent.height*8;
     }
-    const bool vfg=fgEnabled_&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Vfg;
-    const uint64_t vfgSharedBytes=vfg?uint64_t((workW_*4u+255u)&~255u)*workH_*(2u+2u*(desc_.fgMultiplier-1u)):0;
-    const unsigned generatedTextures=fgEnabled_?(fsrEnabled()?2u:vfg?2u*(desc_.fgMultiplier-1u):10u):0;
+    const unsigned generatedTextures=fgEnabled_?(fsrEnabled()?2u:10u):0;
     // Constant depth / zero motion for the temporal SR passes: the source extent
     // for a single FSR pass, the largest DLSS SR / FSR input or motion extent of
     // a double SR (a first DLSS pass takes motion at its result, a second DLSS
@@ -865,7 +862,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
         uint64_t(nvofW_)*nvofH_*20u:0;
     const Extent firstSrFlowSize=firstSrFlowExtent();
     const uint64_t firstSrFlowBytes=uint64_t(firstSrFlowSize.width)*firstSrFlowSize.height*4u;
-    const uint64_t estimate=firstSrFlowBytes+reuseBytes+temporalHdrBytes+dlaaBytes+vfxSrBytes+dualBytes+supersampleBytes+uint64_t(workW_)*workH_*(76u+4u*generatedTextures)+vfgSharedBytes
+    const uint64_t estimate=firstSrFlowBytes+reuseBytes+temporalHdrBytes+dlaaBytes+vfxSrBytes+dualBytes+supersampleBytes+uint64_t(workW_)*workH_*(76u+4u*generatedTextures)
         +nrTextureBytes+fullLayerBytes
         +uint64_t(srcW_)*srcH_*(32u+(desc_.protectionBeforeSr()?8u:0u))+temporalBytes+tailColorBytes+interProtectionBytes
         +(flowRefine_?uint64_t(nvofW_)*nvofH_*(flowConsistency_?13u:flowClaims_?18u:12u)+uint64_t(workW_)*workH_*4u:0)
@@ -886,8 +883,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
         const unsigned temporalModels=srEnabled_?unsigned(temporalSrQuality(finalVideoSrQuality(desc_)))+
             unsigned(desc_.firstSrRuns(0))+unsigned(desc_.firstSrRuns(engine::kVideoSrFsr)):0u;
         const uint64_t srModels=std::max(1u,unsigned(vfxFinal)+unsigned(vfxFirst)+unsigned(srEnabled_&&ngxVideoSrPass(desc_))+temporalModels);
-        const uint64_t stagedReserve=stagedSr?((nrEnabled_?(1024ull<<20):0)+
-            (vfg?uint64_t(workW_)*workH_*128u:0)+srModels*(256ull<<20)):0;
+        const uint64_t stagedReserve=stagedSr?((nrEnabled_?(1024ull<<20):0)+srModels*(256ull<<20)):0;
         const uint64_t sdkReserve=stagedReserve+dlaaInstances*(256ull<<20);
         const uint64_t required=estimate+sdkReserve;
         const uint64_t available=budget>usage?budget-usage:0;
@@ -911,7 +907,6 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if (!initFsrSr()) return false;
     if (!initNis()) return false;
     if (!initFsrFg()) return false;
-    if (!initVfg()) return false;
     if (!initAmfFrc()) return false;
     if (!initPushFlow()) return false;
     if (!initHudLock()) return false;
@@ -1059,7 +1054,7 @@ bool EnhanceGraph::createResources()
             if(!fgFlowClaims_||!fgFlowAgreement_)return false;
         }
     }
-    if(presentSinkFg()||(fgEnabled_&&desc_.frameGenerationBackend!=engine::FrameGenerationBackend::Vfg))
+    if(presentSinkFg()||fgEnabled_)
         veyra::log::info("graph",std::format("{} FG motion: {}",presentSinkFg()?"present-sink":"graph",!desc_.fgUsesFlow()?"zero":flowConsistency_?"refined NVOF (FlowRefine+FlowFill, forward-backward)":
         flowClaims_?"refined FidelityFX (FlowRefine+FlowClaim+FlowFill)":!flowRefine_?"validated flow":
         desc_.opticalFlowBackend==engine::OpticalFlowBackend::AmdFidelityFx?"refined FidelityFX (FlowRefine+FlowFill)":"refined NVOF (FlowRefine+FlowFill)"));
@@ -1129,9 +1124,8 @@ bool EnhanceGraph::createResources()
     // Valid placeholder descriptors keep disabled FG inexpensive. Enabling it
     // is a graph rebuild, so no in-flight descriptor is resized in place.
     for(size_t i=0;i<kGeneratedPoolSlots;++i){
-        // DLSS compatibility binds ten full-sized resources even at 2X.
-        // VFG owns only the selected multiplier's outputs; FSR owns one pair.
-        const unsigned usedCount=fsrEnabled()?2u:desc_.frameGenerationBackend==engine::FrameGenerationBackend::Vfg?2u*(desc_.fgMultiplier-1u):10u;
+        // DLSS compatibility binds ten full-sized resources even at 2X; FSR owns one pair.
+        const unsigned usedCount=fsrEnabled()?2u:10u;
         const bool used=fgEnabled_&&i<usedCount;
         genFrame_[i]=makeTexture(context_.device(),used?workW_:1,used?workH_:1,outputFormat(),true);
         if(!genFrame_[i])return false;
@@ -1321,7 +1315,7 @@ bool EnhanceGraph::initNvof()
 {
     if(desc_.stillImage){mvecSource_="single-image (no temporal motion)";return true;}
     // FSR needs external flow even with NR/SR and standalone guidance off.
-    // Keep the zero-motion and VFG paths free of an unused optical-flow session.
+    // Keep the zero-motion path free of an unused optical-flow session.
     const bool inGraphFgFlow=fgEnabled_&&desc_.fgUsesFlow()&&
         (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Anr||engine::fsrFrameGeneration(desc_.frameGenerationBackend));
     // DLAA takes its motion from the same flow.
@@ -1597,7 +1591,7 @@ bool EnhanceGraph::initHudLock() {
     hudLock_=std::move(pass);
     return true;
 }
-// PushFPS: Crosshair Hold (PushOverlayPass). For the methods engine::crosshairHoldMethod names (NVIDIA VFG, AMD FRC,
+// PushFPS: Crosshair Hold (PushOverlayPass). For the methods engine::crosshairHoldMethod names (AMD FRC,
 // PushFlow, DLSS frame generation, FSR) and never with PushFlow's Predict; a pass that cannot be created leaves
 // frame generation exactly as it was. Without the pass, fgInput() is the real frame itself.
 bool EnhanceGraph::initOverlay() {
@@ -1666,16 +1660,6 @@ bool EnhanceGraph::initFsrFg() {
     if(!fsrFgBackend_->initializeIndependent(context_.device(),workW_,workH_,outputFormat(),
             desc_.frameGenerationBackend==engine::FrameGenerationBackend::Fsr4))return false;
     failedBackend_=engine::FailedBackend::None;
-    return true;
-}
-
-bool EnhanceGraph::initVfg()
-{
-    if(!fgEnabled_||desc_.frameGenerationBackend!=engine::FrameGenerationBackend::Vfg)return true;
-    failedBackend_=engine::FailedBackend::Fg;
-    vfgBackend_=std::make_unique<VfgBackend>();
-    if(!vfgBackend_->initialize(context_,desc_.runtimeAbsPath,workW_,workH_,outputFormat(),desc_.fgMultiplier,desc_.vfgQuality,desc_.vfgAsyncSubmission,desc_.vfgFastFallback))return false;
-    fgCapsAvailable_=true;fgMultiFrameMax_=3;
     return true;
 }
 
@@ -1768,7 +1752,7 @@ bool EnhanceGraph::initNgxFeatures()
     }
     // FSR upscaling is a FidelityFX effect: a session whose only feature is
     // FSR SR must not require (or fail on) the NGX core.
-    const bool needNgxCore = (nrEnabled_ && !lmxxfNr_) || (fgEnabled_ && !fsrEnabled() && !vfgBackend_ && !anr && !amfFrc_ && !pushFlow_) || desc_.convertVideoHdr() ||
+    const bool needNgxCore = (nrEnabled_ && !lmxxfNr_) || (fgEnabled_ && !fsrEnabled() && !anr && !amfFrc_ && !pushFlow_) || desc_.convertVideoHdr() ||
         (srEnabled_ && (desc_.finalSrQuality()==0 || desc_.firstSrRuns(0) || ngxVideoSrPass(desc_))) || dlaaRequested();
     if (!needNgxCore) {
         veyra::log::info("graph", "NGX core skipped: lmxxf NR / AMD FSR stages use their own runtimes");
@@ -1836,7 +1820,7 @@ bool EnhanceGraph::initNgxFeatures()
     }
     }
 
-    if(!vfgBackend_&&!anr&&!amfFrc_&&!pushFlow_){fgCapsAvailable_ = false;fgMultiFrameMax_ = 0;}
+    if(!anr&&!amfFrc_&&!pushFlow_){fgCapsAvailable_ = false;fgMultiFrameMax_ = 0;}
     if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss) {
     failedBackend_=engine::FailedBackend::Fg;
     fgBackend_ = std::make_unique<ngx::DlssFgBackend>();
@@ -4360,13 +4344,7 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     out.fgCandidates=fgBackendAvailable?fgMultiplier-1:0;
     bool resetFg=reset||!prevValid_||fgHistorySkipped_;
     const bool historyValid=!resetFg;
-    // VEYRA_TEST_VFG_SKIP_RESETS_HISTORY=1 restores the pre-2026-10-10 rule
-    // (a VFG pair skipped for budget resets history) for same-EXE A/B runs.
-    static const bool vfgSkipResetsHistory=GetEnvironmentVariableW(L"VEYRA_TEST_VFG_SKIP_RESETS_HISTORY",nullptr,0)>0;
     auto decision=fgBackendAvailable?(admitFg?admitFg(out.batch,resetFg):FgDecision::Evaluate):FgDecision::Skip;
-    // For VFG a budget seed is a hidden reset Run whose only purpose is to keep
-    // history; recording B below keeps it without any Run.
-    if(vfgBackend_&&decision==FgDecision::Seed&&historyValid&&!vfgSkipResetsHistory)decision=FgDecision::Skip;
     // PushFlow reads its A/B pair from the graph's own real frames (videoFrame_), which every real
     // frame rewrites whether or not it was interpolated: a seed would be a lost group, never needed.
     if(pushFlow_&&decision==FgDecision::Seed&&historyValid)decision=FgDecision::Skip;
@@ -4380,8 +4358,8 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     // seed path already runs a single evaluation.
     const bool reduced=decision==FgDecision::Reduced&&!resetFg;
     out.fgReduced=reduced;
-    out.fgFast=vfgBackend_&&!resetFg&&(decision==FgDecision::Fast||decision==FgDecision::FastForBudget);
-    out.fgFastForBudget=out.fgFast&&decision==FgDecision::FastForBudget;
+    out.fgFast=false;
+    out.fgFastForBudget=false;
     // A reset has no usable A/B pair. Seed one complete 2X evaluation group;
     // all later subframes would repeat reset work and cannot be presented.
     const uint32_t fgCalls=(resetFg||reduced)?1:fgMultiplier-1;
@@ -4392,34 +4370,19 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     }
     if(reduced)out.fgSkippedBeforeEval=out.fgCandidates-fgCalls;
     out.fgRecovery=runFg&&(fgHistorySkipped_||reseedRejected);
-    // VFG history is our explicit A/B input pair, not provider state. A pair
-    // skipped for budget still records B, so the next pair interpolates from a
-    // valid A: no reset, no hidden seed Run, no second lost group.
-    const bool vfgRecordOnly=vfgBackend_&&fgBackendAvailable&&!runFg&&historyValid&&!vfgSkipResetsHistory;
-    // The same holds for PushFlow without any recording: its previous frame is still in videoFrame_.
+    // PushFlow without any recording keeps its history: its previous frame is still in videoFrame_.
     // Before 3.2.0 a skipped pair marked history lost, so the next pair was a reset that generated
     // nothing and only counted as a warmup sample: every skip cost two groups, and the first
     // evaluation after it was the lone over-budget probe described at FgCostSettling.
     const bool pushFlowKeepsHistory=pushFlow_&&fgBackendAvailable&&!runFg&&historyValid;
-    if(fgBackendAvailable&&!runFg){out.fgSkippedBeforeEval=out.fgCandidates;fgHistorySkipped_=!vfgRecordOnly&&!pushFlowKeepsHistory;}
+    if(fgBackendAvailable&&!runFg){out.fgSkippedBeforeEval=out.fgCandidates;fgHistorySkipped_=!pushFlowKeepsHistory;}
     // PushFPS Crosshair Hold: every real frame, before any method takes it. It makes fgInput(parity), the real
     // frame with the overlay's bars filled in; the real frame itself stays as it is.
     if(overlay_&&!overlay_->update(list,tracker_,parity,reset||!prevValid_))veyra::log::warn("crosshair-hold","update skipped");
     // Subtitle Hold after it: with Crosshair Hold it fills the copy that pass has just made.
     if(subtitles_&&!subtitles_->update(list,tracker_,parity,reset||!prevValid_))veyra::log::warn("subtitle-hold","update skipped");
-    if((runFg||vfgRecordOnly)&&vfgBackend_){
-        // First timestamp precedes the producer signal/CUDA dependency wait;
-        // the matching end follows the consumer copy. The direct-queue span
-        // therefore includes actual cross-queue work, not CPU wall time.
-        if(runFg){gpuTimer_.mark(list,GpuStage::FgBatch);gpuTimer_.mark(list,GpuStage::Fg1);}
-        tracker_.transition(list,fgInput(parity),D3D12_RESOURCE_STATE_COPY_SOURCE);
-        // The same list tests A/B for a shot change on the GPU (VfgBackend);
-        // a reset pair has no valid A and is bypassed by ShotChange instead.
-        if(!vfgBackend_->capture(list,fgInput(parity),parity,!resetFg)){failedBackend_=engine::FailedBackend::Fg;return false;}
-        tracker_.transition(list,fgInput(parity),D3D12_RESOURCE_STATE_COMMON);
-    }
     if(runFg&&amfFrc_){
-        // As for VFG, the span from here to the copy back brackets AMF's own queue work.
+        // The span from here to the copy back brackets AMF's own queue work.
         gpuTimer_.mark(list,GpuStage::FgBatch);gpuTimer_.mark(list,GpuStage::Fg1);
         tracker_.transition(list,fgInput(parity),D3D12_RESOURCE_STATE_COPY_SOURCE);
         if(!amfFrc_->capture(list,fgInput(parity))){failedBackend_=engine::FailedBackend::Fg;return false;}
@@ -4595,35 +4558,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
             }
             continue;
         }
-        if(vfgBackend_){
-            // GPU producer -> CUDA interpolation -> GPU consumer. No per-frame
-            // CPU fence waits/readback; the bounded command ring owns reuse.
-            if(!vfgBackend_->generate(parity,sub,resetFg?2u:outputMultiplier,resetFg,out.fgFast)){failedBackend_=engine::FailedBackend::Fg;return false;}
-            auto* flist=ring_.acquireNext(slot,st);if(!flist)return false;
-            tracker_.transition(flist,genFrame_[generatedSlot].Get(),D3D12_RESOURCE_STATE_COPY_DEST);
-            if(!vfgBackend_->copyOutput(flist,genFrame_[generatedSlot].Get(),generatedSlot)){failedBackend_=engine::FailedBackend::Fg;return false;}
-            if(!resetFg)composeOverlay(flist,generatedSlot,parity,float(sub)/float(outputMultiplier));
-            composeHudLock(flist,generatedSlot,resetFg?parity:1-parity);
-            if(!composeExclusion(flist,generatedSlot+2,resetFg?parity:1-parity,false))return false;
-            tracker_.transition(flist,genFrame_[generatedSlot].Get(),D3D12_RESOURCE_STATE_COMMON);
-            const auto timingStage=GpuStage(unsigned(GpuStage::Fg1)+sub-1);gpuTimer_.mark(flist,timingStage,true);
-            if(sub<fgCalls)gpuTimer_.mark(flist,GpuStage(unsigned(GpuStage::Fg1)+sub));
-            else{gpuTimer_.mark(flist,GpuStage::FgBatch,true);gpuTimer_.resolve(flist);}
-            if(!submitGraph(slot))return false;
-            if(sub==fgCalls)gpuTimer_.submitted(ring_.lastSignaledValue());
-            // VFG work is already submitted here; an older frame due now goes out.
-            if(previewCheckpoint&&!reset)previewCheckpoint();
-            ++out.fgEvaluated;out.hasGenerated=!resetFg;out.genSlot=parity;
-            out.genFenceValue=ring_.lastSignaledValue();out.genFenceObject=context_.fence();out.generatedPtsMs=(prevPtsMs_+ptsMs)*0.5;
-            if(out.hasGenerated){
-                ++metrics_.fgSubmittedCandidates;
-                BatchFrame f;f.identity=out.batch.identity;f.kind=FrameKind::Generated;f.validity=GenerationValidity::Pending;f.subframe=sub;
-                f.pts100ns=FrameBatch::interpolate(out.batch.a100ns,out.batch.b100ns,sub,outputMultiplier);
-                f.lease=std::make_shared<FrameLease>();f.lease->texture=genFrame_[generatedSlot];f.lease->slot=generatedSlot;
-                f.lease->readyFence=out.genFenceValue;f.lease->readyFenceObject=out.genFenceObject;generatedLeases_[generatedSlot]=f.lease;out.batch.append(std::move(f));
-            }
-            continue;
-        }
         auto* flist=ring_.acquireNext(slot,st); if(!flist)return false;
         // 边缘神盾: the refined vectors, same current->previous work-pixel units as baseFlow_.
         auto* motion=desc_.fgMotionProbe?desc_.fgMotionProbe:(haveFlow&&desc_.fgUsesFlow()?(flowRefine_?fgBaseFlow_.Get():baseFlow_.Get()):nrZeroMotion_.Get());
@@ -4755,15 +4689,7 @@ bool EnhanceGraph::resolveFrame(FrameOutputs& out,uint32_t index)
     auto& frame=out.batch.frames[index];
     if(!frame.lease||!frame.lease->ready())return false;
     if(frame.kind!=FrameKind::Generated||frame.validity!=GenerationValidity::Pending)return true;
-    if(vfgBackend_){
-        const auto state=vfgBackend_->submissionState(frame.lease->slot);
-        if(state==VfgBackend::SubmissionState::Pending)return false;
-        if(state==VfgBackend::SubmissionState::Failed){
-            frame.validity=GenerationValidity::Failed;failedBackend_=engine::FailedBackend::Fg;
-            return true;
-        }
-    }
-    if(fsrActive()||vfgBackend_||amfFrc_||pushFlow_){
+    if(fsrActive()||amfFrc_||pushFlow_){
         frame.validity=GenerationValidity::Valid;++metrics_.fgGeneratedFrames;
         return true;
     }
@@ -4848,7 +4774,6 @@ bool EnhanceGraph::applySettings(const engine::EnhancementSettings& s){
     // rebuild instead of accepting a change that cannot take effect in place.
     if((desc_.enableNr&&s.nrRuntime!=desc_.nrRuntime)||
        (desc_.enableFg&&(std::max(2u,s.multiplier)!=desc_.fgMultiplier||s.frameGenerationBackend!=desc_.frameGenerationBackend||
-        (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Vfg&&(s.vfgQuality!=desc_.vfgQuality||s.vfgAutoRegulate!=desc_.vfgAutoRegulate))||
         (desc_.frameGenerationBackend==engine::FrameGenerationBackend::PushFlow&&s.vfgQuality!=desc_.vfgQuality)))||
        (desc_.enableSr&&(s.videoSrQuality!=desc_.videoSrQuality||
          ((desc_.videoSrQuality==0||(desc_.dualSr&&desc_.dualSrQuality==0))&&s.dlssSrModel!=desc_.dlssSrModel)))||
@@ -4994,13 +4919,12 @@ void EnhanceGraph::setNrEnabled(bool on)
 
 ID3D12Fence* EnhanceGraph::contextFence()const{return context_.fence();}
 uint32_t EnhanceGraph::actualFlowPerf()const{return nvof_?nvof_->caps().actualPerfLevel:0;}
-bool EnhanceGraph::vfgFastReady() const { return vfgBackend_&&vfgBackend_->fastReady(); }
 bool EnhanceGraph::fgCreated() const
 {
     // PushFlow too: at f306f570 it was missing here, so fgCandidates stayed 0 and a live PushFlow session
     // presented no generated frame (PS Remote Play window, RTX 4090, 2026-11-18; the GPU tests drive
     // PushFlowBackend directly, not through the graph).
-    return (vfgBackend_&&vfgBackend_->created()) || fsrActive() || amfFrcActive() || pushFlowActive() || (fgBackend_ && fgBackend_->created());
+    return fsrActive() || amfFrcActive() || pushFlowActive() || (fgBackend_ && fgBackend_->created());
 }
 
 uint64_t EnhanceGraph::lastNvofSignal() const
@@ -5075,7 +4999,6 @@ void EnhanceGraph::shutdown()
     fsrSrZeroMotion_.Reset();upFsrSrZeroMotion_.Reset();
     upFsrSrDepth_.Reset();
     fsrFgBackend_.reset();
-    vfgBackend_.reset();
     amfFrc_.reset();
     pushFlow_.reset();
     if (fgBackend_) featuresReleased=fgBackend_->release()&&featuresReleased;

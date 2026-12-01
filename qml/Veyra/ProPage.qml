@@ -2019,12 +2019,11 @@ VPage {
                                 id: fgMotionRow
                                 objectName: "list-fg-motion-row"
                                 label: qsTr("补帧运动来源")
-                                // (PushFPS 4.3.1) Shown for every method. NVIDIA VFG, AMD FRC and PushFlow work out
-                                // the motion themselves from the two pictures (engine::motionUsesFlow) and take no
-                                // motion source: with VFG the row was not shown at all, which read as "the optical
-                                // flow choice is gone" (users' reports), and with the other two it was a choice that
-                                // changed nothing. It now stays, greyed out, and says why.
-                                readonly property bool ownMotion: ["vfg", "amdfrc", "pushflow"].indexOf(veyra.fgBackendName) >= 0
+                                // (PushFPS 4.3.1) Shown for every method. AMD FRC and PushFlow work out the motion
+                                // themselves from the two pictures (engine::motionUsesFlow) and take no motion source:
+                                // with them the row used to be hidden or a choice that changed nothing (users'
+                                // reports). It now stays, greyed out, and says why.
+                                readonly property bool ownMotion: ["amdfrc", "pushflow"].indexOf(veyra.fgBackendName) >= 0
                                 hint: ownMotion ? qsTr("当前补帧方式自行估算运动，不使用此选项") : qsTr("XeSS 默认零运动；FSR 仍有自身的光流计算")
                                 VSeg {
                                     objectName: "list-fg-motion"
@@ -2096,7 +2095,7 @@ VPage {
                                 label: qsTr("准星保持")
                                 visible: !veyra.presentationOwned
                                 readonly property bool on: veyra.preferences.pushCrosshairHold === true
-                                readonly property bool methodOk: ["vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+                                readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
                                 // What the engine says (read once a second while the switch is on and the row is shown):
                                 // whether the pass really runs, and whether it has a crosshair.
                                 property var stats: ({})
@@ -2128,7 +2127,7 @@ VPage {
                                 label: qsTr("字幕保持")
                                 visible: !veyra.presentationOwned
                                 readonly property bool on: veyra.preferences.pushSubtitleHold === true
-                                readonly property bool methodOk: ["vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+                                readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
                                 property var stats: ({})
                                 readonly property int holdState: Number(stats.subtitleHoldState || 0)
                                 readonly property int holdPixels: Number(stats.subtitleHoldPixels || 0)
@@ -2338,18 +2337,6 @@ VPage {
                                         running: pushFlowHalfRow.testing
                                         onTriggered: if (!veyra.pushFlowHalfTesting()) pushFlowHalfRow.testing = false
                                     }
-                                }
-                            }
-                            VRow {
-                                label: qsTr("VFG 自动调控")
-                                visible: veyra.fgBackendName === "vfg"
-                                enabled: veyra.vfgQuality !== 0 && veyra.fgMultiplier === 2
-                                opacity: enabled ? 1 : 0.5
-                                hint: qsTr("实时采集 2X 时，当前档来不及赶上屏幕刷新，这一对帧就改用下一档，不丢帧也不加延迟。多占约 2 GB 显存，显存不够时不生效")
-                                VSwitch {
-                                    objectName: "list-vfg-auto-regulate"
-                                    checked: veyra.vfgAutoRegulate
-                                    onToggled: checked => veyra.vfgAutoRegulate = checked
                                 }
                             }
                             VRow {

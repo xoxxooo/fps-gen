@@ -1333,27 +1333,6 @@ VGroup {
                 onPicked: id => veyra.vfgQuality = Number(id)
             }
         }
-        // NVIDIA VFG's own quality (4.1). Until now it was only in Professional mode's list, so a card with
-        // room to spare ran the standard model without anyone having chosen that. The three plain tiers
-        // are offered here; the mixed ones stay in Professional mode and show as none chosen.
-        VRow {
-            objectName: "pushfps-vfg-quality-row"
-            visible: quick.fgPossible && !quick.proPage && veyra.fgBackendName === "vfg"
-            label: qsTr("VFG 质量")
-            help: qsTr("NVIDIA 帧生成有三个模型。「高」在物体边缘、头发和细小物体上最稳，每帧也最吃显卡；显卡跟不上时目标帧率会掉，换回「中」即可。")
-            readonly property int tier: Number(veyra.vfgQuality || 0)
-            hint: tier > 2 ? qsTr("已在专业模式里设为混合档；在这里选一项就会改用它")
-                : tier === 2 ? qsTr("高：物体边缘最稳，最吃显卡")
-                : tier === 0 ? qsTr("低：最省显卡，物体边缘更容易破碎")
-                : qsTr("中：标准。物体边缘破碎时可以试试「高」")
-            hintBelow: true
-            VSeg {
-                objectName: "pushfps-vfg-quality"
-                options: [{ id: "0", label: qsTr("低") }, { id: "1", label: qsTr("中") }, { id: "2", label: qsTr("高") }]
-                current: Number(veyra.vfgQuality || 0) <= 2 ? String(Number(veyra.vfgQuality || 0)) : ""
-                onPicked: id => veyra.vfgQuality = Number(id)
-            }
-        }
         VRow {
             objectName: "pushfps-adaptive-row"
             visible: !quick.proPage   // Professional mode's own list has this switch
@@ -1717,7 +1696,7 @@ VGroup {
         onToggled: open => quick.setSectionOpen("hud", open)
         // Crosshair Hold (pipeline/PushOverlay.h): off unless switched on. The crosshair is found in the middle of the
         // screen, taken out of what frame generation is given and laid back over what it makes. For every method the
-        // graph runs itself (NVIDIA VFG, AMD FRC, PushFlow, DLSS frame generation, FSR): not XeSS, not ANR.
+        // graph runs itself (AMD FRC, PushFlow, DLSS frame generation, FSR): not XeSS, not ANR.
         VRow {
             id: crosshairHold
             objectName: "pushfps-crosshair-row"
@@ -1729,7 +1708,7 @@ VGroup {
             // pass really runs and whether it has a crosshair, never only that the switch is on.
             readonly property int holdPixels: Number(quick.liveStats.crosshairHoldPixels || 0)
             readonly property bool on: veyra.preferences.pushCrosshairHold === true
-            readonly property bool methodOk: ["vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+            readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
             hint: !quick.ownTechPossible ? (quick.fgPossible ? qsTr("XeSS 自己生成画面，不能同时使用") : (Support.status(veyra, "frame-generation").reason || ""))
                 : on && !methodOk ? qsTr("这种补帧方式暂不支持，请换一种补帧方式")
                 : on && holdState === 2 ? qsTr("没能在这台电脑上启动，补帧照常运行（原因见日志）")
@@ -1756,7 +1735,7 @@ VGroup {
             readonly property int holdState: Number(quick.liveStats.subtitleHoldState || 0)
             readonly property int holdPixels: Number(quick.liveStats.subtitleHoldPixels || 0)
             readonly property bool on: veyra.preferences.pushSubtitleHold === true
-            readonly property bool methodOk: ["vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+            readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
             hint: !quick.ownTechPossible ? (quick.fgPossible ? qsTr("XeSS 自己生成画面，不能同时使用") : (Support.status(veyra, "frame-generation").reason || ""))
                 : on && !methodOk ? qsTr("这种补帧方式暂不支持，请换一种补帧方式")
                 : on && holdState === 2 ? qsTr("没能在这台电脑上启动，补帧照常运行（原因见日志）")

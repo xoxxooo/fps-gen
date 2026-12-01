@@ -8,9 +8,10 @@ namespace veyra::gfx { class D3D12DeviceContext; }
 namespace veyra::pipeline {
 // NVIDIA Video Effects "VideoSuperRes" (SDK 1.3) on the graph's RGBA8 SR
 // textures, for the modes the RTX Video SDK path does not offer (high bitrate,
-// streaming). It shares the VFG runtime directory and CUDA interop: the graph
-// records copyIn(), submits, calls run() (queue signal -> CUDA wait, run,
-// signal -> queue wait; no CPU wait) and records copyOut() in a new list.
+// streaming). It locates its runtime through its own directory helper and
+// shares CUDA interop: the graph records copyIn(), submits, calls run()
+// (queue signal -> CUDA wait, run, signal -> queue wait; no CPU wait) and
+// records copyOut() in a new list.
 class VfxSrBackend {
 public:
     VfxSrBackend();

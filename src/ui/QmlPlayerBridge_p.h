@@ -74,7 +74,6 @@ class QProcess;
 
 #include "veyra/Log.h"
 #include "veyra/RuntimePaths.h"
-#include "veyra/pipeline/VfgBackend.h"
 #include "veyra/gfx/GpuSchedulingPriority.h"
 #include "veyra/engine/ColorLookStore.h"
 #include "veyra/engine/ColorLut.h"
@@ -969,7 +968,7 @@ struct QmlPlayerBridge::Impl {
             return std::nullopt;
         }
         if(settings.multiplier>1&&engine::presentSinkFrameGeneration(settings.frameGenerationBackend)){
-            error=QObject::tr("XeSS 尚未提供可编码的补帧纹理，请为导出选择 FSR、DLSS 或 VFG 补帧");
+            error=QObject::tr("XeSS 尚未提供可编码的补帧纹理，请为导出选择 FSR、DLSS 或 PushFlow 补帧");
             return std::nullopt;
         }
         return settings;
@@ -1168,7 +1167,6 @@ uint32_t primaryGpuVendor();
 bool fsr4Possible();
 const DXGI_ADAPTER_DESC1* engineAdapterDesc();
 QString engineAdapterDriverVersion();   // "a.b.c.d" of that adapter, empty when unknown (Hardware.cpp)
-bool vfgHardwarePossible();
 unsigned normalizeFgMultiplier(unsigned value, engine::FrameGenerationBackend backend, unsigned cap);
 QString fgEffectId(engine::FrameGenerationBackend backend);
 int xessCeiling(const engine::PlayerSnapshot& snapshot);

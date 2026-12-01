@@ -35,10 +35,13 @@ inline bool disableUnsupportedNvidiaEffects(EnhancementSettings& settings,bool n
 }
 // A stage that only an NVIDIA adapter can run is still requested: NR outside
 // the AMD runtime, SR other than FSR, and frame generation other than the
-// cross-vendor XeSS/FSR providers.
+// cross-vendor XeSS/FSR providers. The removed NVIDIA VFG backend no longer
+// names an NVIDIA-only stage: a setting that still asks for it runs as
+// PushFlow (describeStages remaps it), so it counts as cross-vendor here.
 inline bool nvidiaOnlyStagesRequested(bool nr,bool sr,bool fg,const EnhancementSettings& settings,bool amdNr){
     return (nr&&!amdNr)||(sr&&!vendorNeutralVideoSr(settings.videoSrQuality))||
-        (fg&&!crossVendorFrameGeneration(settings.frameGenerationBackend));
+        (fg&&!crossVendorFrameGeneration(settings.frameGenerationBackend)&&
+         settings.frameGenerationBackend!=FrameGenerationBackend::Vfg);
 }
 inline const wchar_t* backendFailureName(FailedBackend backend) {
     switch(backend){

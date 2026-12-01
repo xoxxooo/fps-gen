@@ -1704,7 +1704,7 @@ VPage {
                     label: qsTr("补帧运动来源")
                     // (PushFPS 4.3.1) As in the list (ProPage.qml): shown for every method, greyed out with
                     // the reason for the methods that work out the motion themselves.
-                    readonly property bool ownMotion: ["vfg", "amdfrc", "pushflow"].indexOf(veyra.fgBackendName) >= 0
+                    readonly property bool ownMotion: ["amdfrc", "pushflow"].indexOf(veyra.fgBackendName) >= 0
                     hint: ownMotion ? qsTr("当前补帧方式自行估算运动，不使用此选项") : qsTr("XeSS 默认零运动；FSR 仍有自身的光流计算")
                     VSeg {
                         objectName: "node-fg-motion"

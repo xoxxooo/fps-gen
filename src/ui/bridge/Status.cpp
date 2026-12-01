@@ -467,7 +467,7 @@ void QmlPlayerBridge::updateRunStatus() {
             case engine::FrameGenerationBackend::Anr: backend = QStringLiteral("ANR FG"); break;
             case engine::FrameGenerationBackend::AmdFrc: backend = QStringLiteral("AMD FRC"); break;
             case engine::FrameGenerationBackend::PushFlow: backend = QStringLiteral("PushFlow"); break;
-            case engine::FrameGenerationBackend::Vfg: backend = QStringLiteral("NVIDIA VFG"); break;
+            case engine::FrameGenerationBackend::Vfg: backend = QStringLiteral("PushFlow"); break; // a legacy saved choice runs as PushFlow
             }
             detail << tr("补帧 %1X · %2").arg(s.applied.multiplier)
                           .arg(backend);
@@ -482,33 +482,6 @@ void QmlPlayerBridge::updateRunStatus() {
         else if (!fgHint.isEmpty()) detail << fgHint;
         else if (s.applied.multiplier > 1 && (s.fgBudgetLimited || s.xessGenerationSuppressed) &&
                  (!rate.policyLimited()||i.history.overloaded)) detail << tr("调度降档");
-        // Why VFG cannot hold the requested multiplier. One VFG interpolation
-        // costs about the same at any resolution, so what fits follows from its
-        // measured cost, the rest of the chain and the source interval; the
-        // display refresh caps what can be shown. A hint only: no setting changes.
-        if (s.applied.multiplier > 1 && s.applied.frameGenerationBackend == engine::FrameGenerationBackend::Vfg && i.compareMode == 0) {
-            const double source = rate.contentFps;
-            const auto perRun = f.gpuTiming[size_t(diagnostics::GpuStage::Fg1)].p95;
-            const auto batch = f.gpuTiming[size_t(diagnostics::GpuStage::FgBatch)].p95;
-            const auto whole = f.enhancementProcessing.p95;
-            // A mixed tier runs its first model once per pair (the middle
-            // subframe) and the second model for the others; Fg1 is then a
-            // second-model subframe whenever the group has more than one.
-            const bool mixed = engine::vfgMixedQuality(s.applied.vfgQuality) && s.applied.multiplier > 2;
-            const auto middleStage = diagnostics::GpuStage(unsigned(diagnostics::GpuStage::Fg1) + engine::vfgPrimarySubframe(s.applied.multiplier) - 1);
-            const auto middle = mixed ? f.gpuTiming[size_t(middleStage)].p95 : perRun;
-            if (s.fgBudgetLimited && (!rate.policyLimited()||i.history.overloaded) && source > 1 && perRun && *perRun > 0 && middle && *middle > 0 && batch && whole) {
-                const double base = std::max(0.0, *whole - *batch), budget = 1000.0 / source - base;
-                // generated = 1 middle + k others; fits = generated + the real frame.
-                const int generated = budget < *middle ? 0 : 1 + int(std::floor((budget - *middle) / *perRun));
-                const int fits = std::clamp(1 + generated, 1, int(s.applied.multiplier));
-                if (fits < int(s.applied.multiplier)) {
-                    if (mixed) detail << tr("VFG 中间帧约 %1 ms、其余每张约 %2 ms，当前负载约可稳定 %3X").arg(*middle, 0, 'f', 1).arg(*perRun, 0, 'f', 1).arg(fits);
-                    else detail << tr("VFG 每张约 %1 ms，当前负载约可稳定 %2X").arg(*perRun, 0, 'f', 1).arg(fits);
-                }
-            }
-            if (fgHint.isEmpty() && refresh > 1 && source > 1 && source * s.applied.multiplier > refresh * 1.02)
-                detail << tr("屏幕 %1 Hz 最多显示约 %2X").arg(refresh, 0, 'f', 0).arg(std::max(1, int(refresh / source)));
         }
         if (s.nominalSourceFps > 0.01) detail << tr("源 %1 fps").arg(s.nominalSourceFps, 0, 'f', 2);
         if(active&&f.rateWindowReady&&rate.targetFps>0)detail<<tr("有效目标 %1 fps").arg(rate.targetFps,0,'f',1);

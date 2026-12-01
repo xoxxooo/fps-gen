@@ -117,7 +117,17 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     }
     std::optional<EnhancementSettings> exportSettings;
     if(request.exportJob)exportSettings=freezeExportSettings(savedSettings);
-    const auto& settings=exportSettings?*exportSettings:savedSettings;
+    // This fork ships no NVIDIA VFG backend: a setting that still asks for it
+    // (a saved preset) runs on PushFlow instead. PushFlow's tiers are 0-2 and
+    // it interpolates up to 4X, so the VFG choices carry over clamped.
+    std::optional<EnhancementSettings> legacyVfg;
+    if((exportSettings?*exportSettings:savedSettings).frameGenerationBackend==FrameGenerationBackend::Vfg){
+        legacyVfg=exportSettings?*exportSettings:savedSettings;
+        legacyVfg->frameGenerationBackend=FrameGenerationBackend::PushFlow;
+        legacyVfg->multiplier=std::min(legacyVfg->multiplier,4u);
+        legacyVfg->vfgQuality=std::min(legacyVfg->vfgQuality,2u);
+    }
+    const auto& settings=legacyVfg?*legacyVfg:(exportSettings?*exportSettings:savedSettings);
     auto chain=toChain(settings);
     bool lowLatency=!request.exportJob&&settings.lowLatency&&request.nr;
     if(request.nodeOrder){
@@ -179,7 +189,7 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     desc.enableFg=request.fg&&(request.exportJob
         ? exportFrameGenerationSupported(settings.frameGenerationBackend,request.nvidiaAdapter)
         : request.nvidiaAdapter||crossVendorFrameGeneration(settings.frameGenerationBackend));
-    desc.fgMultiplier=request.fgMultiplier;
+    desc.fgMultiplier=legacyVfg?std::min(request.fgMultiplier,4u):request.fgMultiplier;
     desc.videoSrQuality=settings.videoSrQuality;
     desc.dlssSrModel=settings.dlssSrModel;
     describeNrLayers(settings,desc);
@@ -219,9 +229,9 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     desc.opticalFlowBackend=settings.opticalFlowBackend;
     desc.amdFlowHalfResolution=settings.amdFlowHalfResolution;desc.fgMotionRefine=settings.fgMotionRefine;desc.dlssgLite=settings.dlssgLite;desc.hudLock=settings.hudLock;
     // PushFPS: only while the graph generates frames, so the choice never rebuilds a graph it has no part in.
-    desc.hudStill=desc.enableFg&&pipeline::hudstill::wanted();desc.vfgAutoRegulate=settings.vfgAutoRegulate;
+    desc.hudStill=desc.enableFg&&pipeline::hudstill::wanted();
     // PushFPS Crosshair Hold: for every method the graph itself runs and whose output it can write to before it is
-    // shown: NVIDIA VFG, AMD FRC and PushFlow (which find motion in the frames they are given), and DLSS frame
+    // shown: AMD FRC and PushFlow (which find motion in the frames they are given), and DLSS frame
     // generation and FSR (given the filled frame as their picture). Never with PushFlow's Predict (its frames are
     // forecasts after the real frame, not frames between two), never ANR (its output exists only after the
     // list is submitted) and never XeSS (it presents its own frames).

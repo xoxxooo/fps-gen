@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 DosukaSOL and the PushFPS contributors. Part of PushFPS, a modified version of Veyra.
-// Check my setup (PushDiagnoseDialog, rules in PushDiagnose.js), the quick setup's tile for it and
-// NVIDIA VFG's quality row, against the fixture bridge. The rules themselves are also run with Node
+// Check my setup (PushDiagnoseDialog, rules in PushDiagnose.js) and the quick setup's tile for it,
+// against the fixture bridge. The rules themselves are also run with Node
 // (tests/js/push_diagnose_test.js); here it is what the dialog reads, shows, changes and takes back.
 import QtQuick
 import QtTest
@@ -33,10 +33,10 @@ Item {
             // (4.2.1) A screen no picture of these tests is smaller than, whatever screen the tests run on:
             // the upscaling offer has its own test.
             diag.screenHighOverride = 720
-            // A 4K console picture at 30 FPS, NVIDIA VFG on Medium at 4X to 120 on a 120 Hz screen
-            // with variable refresh, enhancement at the standard size: two things to say.
+            // A 4K console picture at 30 FPS, PushFlow on Balanced at 4X to 120 on a 120 Hz screen
+            // with variable refresh, enhancement at the standard size: one thing to say.
             veyra.hasSource = true; veyra.sourceKind = "capture"; veyra.sourceHeight = 2160
-            veyra.fgEnabled = true; veyra.fgMultiplier = 4; veyra.fgBackendName = "vfg"; veyra.vfgQuality = 1
+            veyra.fgEnabled = true; veyra.fgMultiplier = 4; veyra.fgBackendName = "pushflow"; veyra.vfgQuality = 1
             veyra.nrAnyEnabled = true; veyra.nrLayers = [{ index: 1, sizePolicy: 0, runtime: 2 }]
             veyra.outputRateMode = 2; veyra.outputCustomFps = 120; veyra.displayRefreshHz = 120; veyra.displaySync = 1; veyra.vrrState = 2
             veyra.liveStats = ({ running: true, contentFps: 30, realFps: 30, generatedFps: 90, fgIdle: 0, fgMultiplierNow: 4 })
@@ -62,12 +62,11 @@ Item {
 
         function test_what_is_found_is_listed_with_its_change() {
             open()
-            compare(ids(), ["enhance-small", "vfg-quality"])
-            compare(diag.counts.act, 2)
+            compare(ids(), ["enhance-small"])
+            compare(diag.counts.act, 1)
             // The dialog fades in, and a row only reads visible once it does.
             tryVerify(function() { return findChild(diag, "pushfps-diagnose-item-enhance-small") !== null }, 3000)
             verify(control(diag, "pushfps-diagnose-title-enhance-small").text.indexOf("2160") >= 0, "the picture's own size is said")
-            verify(control(diag, "pushfps-diagnose-body-vfg-quality").text.length > 0)
             verify(findChild(diag, "pushfps-diagnose-fix-enhance-small-0") !== null && findChild(diag, "pushfps-diagnose-fix-enhance-small-1") !== null,
                    "a 4K picture is offered full size and 1440p")
         }
@@ -79,16 +78,11 @@ Item {
             control(diag, "pushfps-diagnose-fix-enhance-small-0").clicked()
             compare(Number(veyra.nrLayers[0].sizePolicy), 1, "full size, on every enhancement layer")
             verify(diag.changed["enhance-small"] !== undefined)
-            compare(ids(), ["enhance-small", "vfg-quality"], "the row stays so the change can be undone")
+            compare(ids(), ["enhance-small"], "the row stays so the change can be undone")
             tryVerify(function() { return control(diag, "pushfps-diagnose-undo-enhance-small").visible }, 3000)
             control(diag, "pushfps-diagnose-undo-enhance-small").clicked()
             compare(Number(veyra.nrLayers[0].sizePolicy), 0, "undo puts back what was set")
             verify(diag.changed["enhance-small"] === undefined)
-            // NVIDIA VFG to High and back.
-            control(diag, "pushfps-diagnose-fix-vfg-quality-0").clicked()
-            compare(veyra.vfgQuality, 2)
-            diag.undo(diag.found[1])
-            compare(veyra.vfgQuality, 1)
         }
         function test_the_still_rule_is_switched_off_from_here() {
             const prefs = Object.assign({}, veyra.preferences); prefs.pushHudStill = true; veyra.preferences = prefs
@@ -104,7 +98,6 @@ Item {
         // setup's row does it (an upscaler this card can run, at the screen's size) and taken back whole.
         function test_a_picture_smaller_than_the_screen_is_offered_upscaling() {
             const was = { on: veyra.srEnabled, quality: veyra.videoSrQuality, target: veyra.srTargetIndex, choices: veyra.srBackendChoices }
-            veyra.vfgQuality = 2
             veyra.nrLayers = [{ index: 1, sizePolicy: 1, runtime: 2 }]
             veyra.sourceHeight = 1080
             diag.screenHighOverride = 1440
@@ -143,7 +136,6 @@ Item {
             diag.screenHighOverride = 720
         }
         function test_latency_is_checked_and_each_change_taken_back() {
-            veyra.vfgQuality = 2
             veyra.nrLayers = [{ index: 1, sizePolicy: 1, runtime: 2 }]
             // A window the desktop composes, the low queue off, Frame Pacing Repair on, and every frame
             // waiting for a 60 Hz refresh without variable refresh.
@@ -171,7 +163,6 @@ Item {
             compare(root.navigated, "fullscreen")
         }
         function test_a_session_with_nothing_wrong_says_so() {
-            veyra.vfgQuality = 2
             veyra.nrLayers = [{ index: 1, sizePolicy: 1, runtime: 2 }]
             open()
             compare(ids(), [])
@@ -186,7 +177,6 @@ Item {
             verify(control(diag, "pushfps-diagnose-state").text.length > 0)
         }
         function test_the_card_that_is_behind_and_the_capture_card() {
-            veyra.vfgQuality = 2
             veyra.nrLayers = [{ index: 1, sizePolicy: 1, runtime: 2 }]
             veyra.liveStats = ({ running: true, contentFps: 30, realFps: 30, generatedFps: 45, fgIdle: 0, fgMultiplierNow: 4 })
             veyra.captureSharperFormat = [{ fps: 30, pixel: "YUY2" }]
@@ -218,11 +208,12 @@ Item {
         }
         function test_checking_again_reads_again() {
             open()
-            compare(ids().length, 2)
-            veyra.vfgQuality = 2
-            diag.actionTriggered(diag.actions[1].label)
-            tryVerify(function() { return diag.phase === "done" && diag.found.length === 1 }, 3000)
             compare(ids(), ["enhance-small"])
+            // Checking again reads the state again: a finding can go away.
+            veyra.nrLayers = [{ index: 1, sizePolicy: 1, runtime: 2 }]
+            diag.actionTriggered(diag.actions[1].label)
+            tryVerify(function() { return diag.phase === "done" && diag.found.length === 0 }, 3000)
+            compare(ids(), [])
             diag.actionTriggered(diag.actions[0].label)
             compare(host.dialog, "", "the other button closes it")
         }
@@ -238,18 +229,6 @@ Item {
         function test_the_tile_opens_the_check() {
             control(quick, "pushfps-diagnose").clicked()
             compare(root.navigated, "diagnose")
-        }
-        function test_vfg_quality_is_chosen_in_quick_setup() {
-            const row = control(quick, "pushfps-vfg-quality-row"), pick = control(quick, "pushfps-vfg-quality")
-            verify(row.visible, "NVIDIA VFG is the method: its quality is offered")
-            compare(pick.current, "1")
-            pick.picked("2")
-            compare(veyra.vfgQuality, 2)
-            veyra.vfgQuality = 4
-            compare(pick.current, "", "a mixed tier from Professional mode shows as none chosen")
-            verify(row.hint.length > 0)
-            veyra.fgBackendName = "dlss"
-            verify(!row.visible, "another method has no such choice")
         }
     }
 }

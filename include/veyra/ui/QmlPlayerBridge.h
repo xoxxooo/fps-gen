@@ -488,8 +488,6 @@ class QmlPlayerBridge : public QObject {
     // DLSS 性能模式: NVIDIA's DLSS-G performance mode (EnhancementSettings::dlssgLite);
     // available when the package carries its runtime (runtime/experimental/dlssg-lite).
     Q_PROPERTY(bool dlssgLite READ dlssgLite WRITE setDlssgLite NOTIFY settingsChanged)
-    // VFG 自动调控: EnhancementSettings::vfgAutoRegulate.
-    Q_PROPERTY(bool vfgAutoRegulate READ vfgAutoRegulate WRITE setVfgAutoRegulate NOTIFY settingsChanged)
     // PushFPS 自适应倍率: EnhancementSettings::fgAdaptive (engine/PushAdaptiveFg.h).
     Q_PROPERTY(bool fgAdaptive READ fgAdaptive WRITE setFgAdaptive NOTIFY settingsChanged)
     // PushFPS 帧节奏修复 (engine/PushPacingRepair.h) and 实时 HUD 锁定 (pipeline/PushHudLock.h).
@@ -1218,8 +1216,6 @@ public:
     void setEdgeAegis(bool value);
     bool dlssgLite() const;
     void setDlssgLite(bool value);
-    bool vfgAutoRegulate() const;
-    void setVfgAutoRegulate(bool value);
     bool fgAdaptive() const;
     void setFgAdaptive(bool value);
     bool pacingRepair() const;

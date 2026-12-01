@@ -69,19 +69,11 @@ constexpr bool presentSinkFrameGeneration(FrameGenerationBackend backend) {
 inline constexpr uint32_t kFgMultiplierChoices[]={1,2,3,4,6};
 inline constexpr uint32_t kAnrMultiplierChoices[]={1,2,3,4,5,6};
 inline constexpr uint32_t kVfgMultiplierChoices[]={1,2,3,4,5,6,7,8};
-// VFG quality: 0-2 run one NvVFX model (Low/Medium/High) for every subframe.
-// 3-5 are mixed tiers (3 High+Medium, 4 High+Low, 5 Medium+Low): one subframe
-// per source pair, the one nearest the middle where interpolation is hardest,
-// uses the first model; the others, closer to a real frame, use the second.
-// Every subframe is a full VFG inference (the SDK shares nothing between
-// them), so a pair costs one first-model run plus N-2 second-model runs.
+// Quality tiers of the frame generation backends that ran one model per
+// subframe (the removed NVIDIA VFG backend, now PushFlow's shared tier field):
+// 0-2 are single-model tiers; the old mixed tiers 3-5 are accepted by saved
+// presets only and clamped down to 2 when a preset loads (describeStages).
 inline constexpr uint32_t kVfgQualityCount=6;
-constexpr bool vfgMixedQuality(uint32_t quality){return quality>=3&&quality<kVfgQualityCount;}
-constexpr uint32_t vfgPrimaryMode(uint32_t quality){return quality<3?quality:quality==5?1u:2u;}
-constexpr uint32_t vfgSecondaryMode(uint32_t quality){return quality==3?1u:quality==4||quality==5?0u:vfgPrimaryMode(quality);}
-// The subframe of a multiplier-M group that uses the first model: t=1/2 for
-// even M, the one just after the middle for odd M (2X: its only subframe).
-constexpr uint32_t vfgPrimarySubframe(uint32_t multiplier){return (multiplier+1)/2;}
 inline constexpr size_t kFgMultiplierChoiceCount=sizeof(kFgMultiplierChoices)/sizeof(kFgMultiplierChoices[0]);
 // Export bitrate presets in Mbps; index 0 keeps the encoder's constant-quality
 // default. Labels are the UI strings for the same order.
@@ -458,7 +450,9 @@ struct EnhancementSettings {
     }
     uint32_t multiplier=1;
     FrameGenerationBackend frameGenerationBackend=FrameGenerationBackend::Dlss;
-    // NvVFX Mode: Low=0, Medium=1 (default), High=2; mixed tiers 3-5, see vfgPrimaryMode().
+    // PushFlow tier: 0 Fast, 1 Balanced (default), 2 Quality (the field is
+    // shared with the removed NVIDIA VFG backend, whose saved values 0-2 are
+    // identical and 3-5 are clamped down to Quality when a preset loads).
     uint32_t vfgQuality=1;
     // Export target bitrate in Mbps; 0 keeps the encoder's constant-quality
     // default (the AMF / MFT quality mode). Only the export job consumes
@@ -509,10 +503,6 @@ struct EnhancementSettings {
     // UI "DLSS 性能模式": NVIDIA's DLSS-G performance mode (ngx/DlssgLite.h),
     // DLSS frame generation only. A global control kept in shell preferences.
     bool dlssgLite=false;
-    // UI "VFG 自动调控": live 2X VFG runs a pair with the next faster model when the
-    // chosen one would miss its refresh or the budget (LivePresentationTiming.h).
-    // A global control kept in shell preferences.
-    bool vfgAutoRegulate=false;
     // PushFPS "自适应倍率": the multiplier is a ceiling and each source pair uses the
     // one whose output lands closest to the target (engine/PushAdaptiveFg.h). Changes
     // only the per-pair multiplier, never the graph, so it is left out of the
@@ -599,7 +589,6 @@ struct EnhancementSettings {
         if(!(multiplier>1&&motionUsesFlow(fgMotion,frameGenerationBackend)))
             active.fgMotionRefine=defaults.fgMotionRefine;
         if(!(multiplier>1&&frameGenerationBackend==FrameGenerationBackend::Dlss))active.dlssgLite=defaults.dlssgLite;
-        if(!(multiplier>1&&frameGenerationBackend==FrameGenerationBackend::Vfg))active.vfgAutoRegulate=defaults.vfgAutoRegulate;
         if(!(multiplier>2))active.fgAdaptive=defaults.fgAdaptive;
         if(!(multiplier>1))active.pacingRepair=defaults.pacingRepair;
         // XeSS generates inside its own presenter; HUD Lock works on graph frame generation.

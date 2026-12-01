@@ -21,9 +21,8 @@ __declspec(noinline) int providerRecovery(const wchar_t* input,const wchar_t* ou
     std::filesystem::create_directories(output);
     Logger::instance().openFile((std::filesystem::path(output)/L"engine.log").wstring());
     Logger::instance().setConsoleEnabled(false);
-    const bool vfg=mode==L"--vfg-provider-recovery";
     const bool xess=mode==L"--amd-xess-capture";
-    if(!vfg){
+    {
         gfx::ComPtr<IDXGIFactory1> factory;
         if(FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))return 2;
         uint64_t amd=0;
@@ -48,14 +47,11 @@ __declspec(noinline) int providerRecovery(const wchar_t* input,const wchar_t* ou
         engine::EngineController engine;engine.setVolume(0,true);
         engine::EnhancementSettings initial;
         initial.opticalFlowBackend=engine::OpticalFlowBackend::GpuDis;
-        initial.frameGenerationBackend=vfg?engine::FrameGenerationBackend::Vfg:engine::FrameGenerationBackend::XeSS;
-        initial.vfgQuality=1;
-        initial.multiplier=vfg||xess?2:1;
+        initial.frameGenerationBackend=engine::FrameGenerationBackend::XeSS;
+        initial.multiplier=xess?2:1;
         initial.videoSrQuality=engine::kVideoSrFsr;
-        if(!vfg){
-            initial.fgMotion=engine::MotionSource::Zero;
-            initial.srMotion=engine::MotionSource::Zero;
-        }
+        initial.fgMotion=engine::MotionSource::Zero;
+        initial.srMotion=engine::MotionSource::Zero;
         auto options=engine::PlayerOptions::from(initial);
         options.captureReplayForTest=true;
         const auto until=[&](auto predicate,int seconds){
@@ -70,22 +66,8 @@ __declspec(noinline) int providerRecovery(const wchar_t* input,const wchar_t* ou
             return false;
         };
         const auto stop=[&]{engine.stop();return until([&](const auto&){return engine.idle();},10);};
-        if(vfg){
-            SetEnvironmentVariableW(L"VEYRA_TEST_VFG_PRIVATE_CONTEXT",L"1");
-            SetEnvironmentVariableW(L"VEYRA_TEST_VFG_REJECT_RUN",L"55");
-        }
         engine.open(window,input,options);
-        if(vfg){
-            ok=until([](const auto& s){return s.fgActive&&s.generated>8;},25);
-            ok=ok&&until([](const auto& s){return s.running&&!s.fgActive&&s.frames>70;},25);
-            SetEnvironmentVariableW(L"VEYRA_TEST_VFG_REJECT_RUN",nullptr);
-            ok=stop()&&ok;
-            if(ok){
-                engine.open(window,input,options);
-                ok=until([](const auto& s){return s.fgActive&&s.applied.vfgQuality==1&&s.generated>100;},30);
-            }
-            std::cout<<"VFG_RECOVERY reconstructedPrivateContext="<<ok<<'\n';
-        }else if(xess){
+        if(xess){
             ok=until([](const auto& s){return s.fgActive&&s.metrics.flow.counters.xessSdkGenerated>=450;},90);
             const auto s=engine.snapshot();
             std::cout<<"AMD_XESS frames="<<s.frames<<" sdkGenerated="<<s.metrics.flow.counters.xessSdkGenerated
@@ -175,7 +157,7 @@ int inactiveEffectsTest(const wchar_t* input,const wchar_t* output,bool nodeMode
     store([](auto& s){s.videoHdr.peakNits=800;s.protection.featherPixels=15;s.protection.regions[0]={.1f,.2f,.6f,.7f};s.nrHoldTolerance=.12f;s.hdrCurve.midGrayNits=300;s.hdrMetadata.maxCllNits=1500;},"disabled HDR/protection/stabiliser tuning stored");
     activate([](auto& s){s.flow=engine::FlowQuality::Performance;},"shared optical-flow quality still rebuilds for active DLSS");
     activate([](auto& s){s.multiplier=1;},"frame generation turns off normally");
-    store([](auto& s){s.frameGenerationBackend=engine::FrameGenerationBackend::Vfg;s.vfgQuality=0;s.fgMotion=engine::MotionSource::Zero;s.fgStrictAdmission=true;},"disabled FG backend/quality/motion stored");
+    store([](auto& s){s.frameGenerationBackend=engine::FrameGenerationBackend::Dlss;s.fgMotion=engine::MotionSource::Zero;s.fgStrictAdmission=true;},"disabled FG backend/motion stored");
     store([](auto& s){s.flow=engine::FlowQuality::Quality;s.opticalFlowBackend=engine::OpticalFlowBackend::GpuDis;s.amdFlowHalfResolution=true;},"unused shared flow settings stored when every consumer is off");
     if(!failures){
         player.pause(true);std::this_thread::sleep_for(250ms);
@@ -199,9 +181,9 @@ int inactiveEffectsTest(const wchar_t* input,const wchar_t* output,bool nodeMode
     activate([](auto& s){s.nrLayers[1].model.intensity=.6f;s.model=s.nrLayers[1].model;},"active NR model edit still resets its history");
     activate([](auto& s){s.sr=true;},"previously stored SR quality is used on activation");
     if(!failures){const auto s=player.snapshot();check(s.nrActive&&s.srActive&&s.applied.color.exposure==.6f&&s.applied.videoSrQuality==2&&s.applied.nrLayers[0].residual.total==4,"active effects and all bypassed values remain independent");}
-    store([](auto& s){s.frameGenerationBackend=engine::FrameGenerationBackend::Vfg;s.vfgQuality=0;},"VFG selection is saved while FG is off and NR/SR are on");
-    activate([](auto& s){s.multiplier=2;},"previously stored VFG backend/quality generates real frames on activation");
-    if(!failures)check(until([](const auto& s){return s.fgActive&&s.applied.frameGenerationBackend==engine::FrameGenerationBackend::Vfg&&s.applied.vfgQuality==0&&s.metrics.flow.counters.generatedPresented>4;}),"VFG actually presents generated frames using the saved selection");
+    store([](auto& s){s.frameGenerationBackend=engine::FrameGenerationBackend::Dlss;},"DLSS selection is saved while FG is off and NR/SR are on");
+    activate([](auto& s){s.multiplier=2;},"previously stored DLSS backend generates real frames on activation");
+    if(!failures)check(until([](const auto& s){return s.fgActive&&s.applied.frameGenerationBackend==engine::FrameGenerationBackend::Dlss&&s.metrics.flow.counters.generatedPresented>4;}),"DLSS actually presents generated frames using the saved selection");
     player.stop();check(until([&](const auto&){return player.idle();},8),"inactive-effects session drains normally");
     DestroyWindow(window);CoUninitialize();
     std::cout<<"INACTIVE_RESULT nodeMode="<<nodeMode<<" edits="<<edits<<" failures="<<failures<<std::endl;
@@ -245,7 +227,7 @@ __declspec(noinline) static int runContentCadenceReplay(engine::EngineController
 int wmain(int argc,wchar_t**argv){
     if(argc==4){
         const std::wstring_view mode=argv[3];
-        if(mode==L"--vfg-provider-recovery"||mode==L"--amd-xess-capture"||mode==L"--amd-sr-switch")
+        if(mode==L"--amd-xess-capture"||mode==L"--amd-sr-switch")
             return providerRecovery(argv[1],argv[2],mode);
     }
     if(argc==4&&(wcscmp(argv[3],L"--inactive-effects")==0||wcscmp(argv[3],L"--inactive-effects-node")==0))return inactiveEffectsTest(argv[1],argv[2],wcscmp(argv[3],L"--inactive-effects-node")==0);
@@ -383,7 +365,6 @@ int wmain(int argc,wchar_t**argv){
         if(dedupMode.starts_with(L"sr-")){options.sr=true;options.settings.videoSrQuality=2;dedupMode.erase(0,3);}
         options.settings.frameGenerationBackend=engine::FrameGenerationBackend::Dlss;
         if(dedupMode.starts_with(L"anr-")){options.settings.frameGenerationBackend=engine::FrameGenerationBackend::Anr;dedupMode.erase(0,4);}
-        else if(dedupMode.starts_with(L"vfg-")){options.settings.frameGenerationBackend=engine::FrameGenerationBackend::Vfg;dedupMode.erase(0,4);}
         else if(dedupMode.starts_with(L"xess-")){options.settings.frameGenerationBackend=engine::FrameGenerationBackend::XeSS;dedupMode.erase(0,5);}
         else if(dedupMode.starts_with(L"fsr-")){options.settings.frameGenerationBackend=engine::FrameGenerationBackend::Fsr;dedupMode.erase(0,4);}
         options.settings.content=dedupMode==L"auto"?engine::ContentRate::Auto:dedupMode==L"half"?engine::ContentRate::Capture60To30:

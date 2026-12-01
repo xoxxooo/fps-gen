@@ -8,12 +8,13 @@ const D = t.load('PushDiagnose.js')
 const ids = s => D.findings(s).map(f => f.id)
 const find = (s, id) => D.findings(s).find(f => f.id === id)
 
-// A session in which nothing is wrong: a 4K console picture at 30 FPS, NVIDIA VFG on High at 4X to
-// 120 on a 120 Hz variable-refresh screen, enhancement at the picture's own size, sound connected.
+// A session in which nothing is wrong: a 4K console picture at 30 FPS, PushFlow
+// on Quality at 4X to 120 on a 120 Hz variable-refresh screen, enhancement at the
+// picture's own size, sound connected.
 function good(extra) {
     return Object.assign({
         playing: true, kind: 'capture', fgPossible: true, fgOn: true, presentsOwnFrames: false,
-        multiplier: 4, method: 'vfg', vfgQuality: 2, pushFlowTier: 2, pushFlowMotion: 0, pushFlowP95Ms: 0,
+        multiplier: 4, method: 'pushflow', pushFlowTier: 2, pushFlowMotion: 0, pushFlowP95Ms: 0,
         gameFps: 30, realFps: 30, generatedFps: 90, fgIdle: 0, stillOn: false,
         enhanceOn: true, enhanceSized: true, enhanceSize: 1, pictureHeight: 2160,
         targetFixed: true, targetFps: 120, outputCap: 120, refreshHz: 120, vsync: true, vrr: true,
@@ -38,13 +39,6 @@ t.same(ids(good({ enhanceSize: 0, pictureHeight: 1080 })), [], 'a 1080p picture 
 t.same(ids(good({ enhanceSize: 5 })), [], 'a size somebody chose is left alone')
 t.same(ids(good({ enhanceSize: 0, enhanceOn: false })), [], 'enhancement off: nothing to say')
 t.same(ids(good({ enhanceSize: 0, enhanceSized: false })), [], 'the AMD enhancement runtime has no size to choose')
-
-// NVIDIA VFG's model.
-t.same(find(good({ vfgQuality: 1 }), 'vfg-quality').tier, 1, 'VFG on Medium is offered High')
-t.same(find(good({ vfgQuality: 0 }), 'vfg-quality').tier, 0, 'VFG on Low is offered High')
-t.same(ids(good({ vfgQuality: 3 })), [], 'a mixed tier was chosen in Professional mode and is left alone')
-t.same(ids(good({ vfgQuality: 1, method: 'dlss' })), [], 'another method has no such tier')
-t.check(find(good({ vfgQuality: 1 }), 'vfg-quality').level === 'try', 'a change with a price is something to try')
 
 // PushFlow with room.
 const flow = extra => good(Object.assign({ method: 'pushflow', multiplier: 2, realFps: 30, generatedFps: 30, targetFps: 60, outputCap: 60, refreshHz: 60 }, extra))
@@ -76,7 +70,7 @@ t.same(find(fsr({ flowQuality: 0 }), 'fsr-lighter').half, true, 'performance lev
 t.same(ids(fsr({ flowQuality: 0, flowHalfPossible: false })), ['fg-behind'], 'half size is AMD\'s estimate only')
 t.same(ids(fsr({ motionFlow: false })), ['fg-behind'], 'no motion estimate in use: nothing to make lighter')
 t.same(ids(fsr({ flowQuality: undefined, flowHalfPossible: undefined, flowHalf: undefined })), ['fg-behind'], 'settings nobody reported are never a finding')
-t.same(ids(good({ generatedFps: 50, motionFlow: true, flowQuality: 2, flowHalfPossible: true, flowHalf: false })), ['fg-behind'], 'never for NVIDIA VFG, which works its motion out itself')
+t.same(ids(good({ generatedFps: 50, motionFlow: true, flowQuality: 2, flowHalfPossible: true, flowHalf: false })), ['fg-behind'], 'never for PushFlow, which works its motion out itself')
 t.same(ids(fsr({ method: 'pushflow', pushFlowTier: 2 })), ['fg-behind'], 'nor for PushFlow')
 t.same(ids(good({ generatedFps: 80 })), [], 'a few frames short is not a finding')
 t.same(ids(good({ realFps: 4, generatedFps: 0 })), [], 'a still picture (a menu) is not judged')
@@ -103,7 +97,7 @@ t.same(ids(good({ fgOn: false, kind: 'file' })), [], 'a film is not told to swit
 t.same(ids(good({ fgOn: false, fgPossible: false })), [], 'a card that cannot generate frames is not told to')
 
 // Order and counting.
-const many = D.findings(good({ fgIdle: 3, stillOn: true, enhanceSize: 0, vfgQuality: 1 }))
+const many = D.findings(good({ fgIdle: 3, stillOn: true, enhanceSize: 0 }))
 t.same(many.map(f => f.id), ['fg-idle', 'still-on', 'enhance-small'], 'problems first; a method that shows nothing is not offered another tier')
 t.same(D.count(many), { problem: 1, better: 2, 'try': 0, note: 0, act: 3 }, 'counted by what they ask')
 t.same(D.count([]).act, 0, 'nothing found, nothing to do')

@@ -974,22 +974,6 @@
    "needs_hardware": "A playing console picture: that the findings match what is seen (enhancement size on a 4K picture, the card that is behind)."
   },
   {
-   "id": "F39",
-   "what": "NVIDIA VFG's quality (Low, Medium, High) is chosen in quick setup, not only in Professional mode; a mixed tier chosen there shows as none chosen and is left alone",
-   "guards": [
-    {
-     "file": "tests/qml/quick/tst_push_diagnose.qml",
-     "ci": "tst_push_diagnose",
-     "contains": "test_vfg_quality_is_chosen_in_quick_setup"
-    },
-    {
-     "file": "qml/Veyra/PushQuickSetup.qml",
-     "contains": "pushfps-vfg-quality-row"
-    }
-   ],
-   "needs_hardware": "An NVIDIA card: what High costs and what it does to the edges of moving things."
-  },
-  {
    "id": "F40",
    "what": "The picture is resized to the window with the fine path for every source, and switching 'sharp scaling' off gives exactly what every version before 4.1 drew (the fine path only for PS5 Remote Play with reconstructed chroma)",
    "guards": [
@@ -1747,7 +1731,7 @@
   },
   {
    "id": "F64",
-   "what": "Crosshair Hold (off unless switched on): a crosshair (strokes, a dot, a ring) that stands still in the middle of a moving picture is found, taken out of the frames NVIDIA VFG, AMD FRC, PushFlow, DLSS frame generation and FSR are given, and laid back over what they make (never ANR or XeSS); a picture without one is never marked, nor is scenery that stands still while something passes elsewhere in the zone, so its generated frames are what they are without the switch; with the switch off the methods are given the real frames themselves; the shaders decide every pixel as the rule in plain C++ does; the row and the log say what the engine says: whether the pass runs, and how many pixels it holds (never only that the switch is on).",
+   "what": "Crosshair Hold (off unless switched on): a crosshair (strokes, a dot, a ring) that stands still in the middle of a moving picture is found, taken out of the frames AMD FRC, PushFlow, DLSS frame generation and FSR are given, and laid back over what they make (never ANR or XeSS); a picture without one is never marked, nor is scenery that stands still while something passes elsewhere in the zone, so its generated frames are what they are without the switch; with the switch off the methods are given the real frames themselves; the shaders decide every pixel as the rule in plain C++ does; the row and the log say what the engine says: whether the pass runs, and how many pixels it holds (never only that the switch is on).",
    "guards": [
     {
      "file": "tests/unit/PushOverlayTests.cpp",
@@ -1872,10 +1856,10 @@
     {
      "file": "tests/qml/quick/tst_push_quick_setup.qml",
      "ci": "tst_push_quick_setup",
-     "contains": "for (const own of [\"vfg\", \"amdfrc\", \"pushflow\", \"dlss\", \"fsr3\", \"fsr4\"])"
+     "contains": "for (const own of [\"amdfrc\", \"pushflow\", \"dlss\", \"fsr3\", \"fsr4\"])"
     }
    ],
-   "needs_hardware": "A real card and a real game: the rule was found on frames of a real game and measured in plain C++, and the shaders and the graph were compared with it on the software renderer. What NVIDIA VFG makes of frames with the crosshair taken out has been seen by nobody."
+   "needs_hardware": "A real card and a real game: the rule was found on frames of a real game and measured in plain C++, and the shaders and the graph were compared with it on the software renderer. The pass has been seen on one card (the 4.4.0 try, the method not named); what DLSS frame generation and FSR make of frames with the crosshair taken out has been read, never run."
   },
   {
    "id": "F65",
@@ -1982,7 +1966,7 @@
     {
      "file": "tests/js/push_diagnose_test.js",
      "ci": "tests/js",
-     "contains": "never for NVIDIA VFG, which works its motion out itself"
+     "contains": "never for PushFlow, which works its motion out itself"
     },
     {
      "file": "tests/qml/quick/tst_push_diagnose.qml",

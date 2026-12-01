@@ -100,12 +100,6 @@ function findings(s) {
     if (s.upscalePossible === true && s.upscaleOn === false && h >= 360 && screen > 0 && h * kUpscaleSmaller < screen)
         out.push({ id: "upscale-off", level: "try", height: h, screen: screen })
 
-    // NVIDIA VFG below its best model.
-    if (fgOn && s.method === "vfg" && idle < 2) {
-        var q = Math.round(num(s.vfgQuality, -1))
-        if (q === 0 || q === 1) out.push({ id: "vfg-quality", level: "try", tier: q })
-    }
-
     // PushFlow with room for the next tier, on its own motion size.
     if (fgOn && s.method === "pushflow" && idle < 2 && Math.round(num(s.pushFlowMotion, 0)) === 0) {
         var tier = Math.round(num(s.pushFlowTier, -1)), p95 = num(s.pushFlowP95Ms, 0), game = num(s.gameFps, 0)
