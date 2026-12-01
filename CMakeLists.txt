@@ -161,6 +161,7 @@ add_library(veyra_gfx STATIC
   src/gfx/XessPacing.cpp
   src/gfx/FsrFgPresenter.cpp
   src/gfx/AmfFrcBackend.cpp
+  src/gfx/AmfRuntime.cpp
   src/gfx/FsrSrBackend.cpp
 )
 veyra_apply_warnings(veyra_gfx)
@@ -827,6 +828,7 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
     src/sink/NvencD3D12Encoder.cpp
     src/sink/NvencLiveEncoder.cpp
     src/sink/MfVideoEncoder.cpp
+    src/sink/AmdVcnEncoder.cpp
     src/sink/RecordingAudioTap.cpp
     src/sink/SoundProfile.cpp
     src/sink/VideoEncoderFactory.cpp
@@ -843,6 +845,12 @@ if(VEYRA_FFMPEG_ROOT AND EXISTS "${VEYRA_FFMPEG_ROOT}/include/libavformat/avform
     message(FATAL_ERROR "Stage nv-codec-headers n13.0.19.0 at VEYRA_NVENC_HEADERS_ROOT; see THIRD_PARTY_NOTICES.md")
   endif()
   target_include_directories(veyra_sinks PRIVATE "${VEYRA_NVENC_HEADERS_ROOT}/include")
+  # AMD AMF SDK headers (MIT) for the AMD VCN zero-copy encoder; the runtime
+  # comes with the AMD driver. Same guard as the veyra_gfx target above.
+  if(EXISTS "${VEYRA_AMF_SDK_ROOT}/include/components/VideoEncoderVCE.h")
+    target_include_directories(veyra_sinks PRIVATE "${VEYRA_AMF_SDK_ROOT}/include")
+    target_compile_definitions(veyra_sinks PRIVATE VEYRA_HAS_AMF=1)
+  endif()
   target_compile_definitions(veyra_sinks PRIVATE VEYRA_SHADER_DIR="${CMAKE_BINARY_DIR}/shaders")
   add_dependencies(veyra_sinks veyra_shader_rgb_nv12)
   # veyra_media: AudioPipeline reads packets from the shared network demux session (#48).

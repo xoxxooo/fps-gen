@@ -4,11 +4,14 @@
 // active per export; the backend is chosen from adapter capability, never from
 // a build-time switch:
 //   * NVIDIA adapter      -> NVENC (D3D12, zero-copy, the fastest path)
-//   * any other adapter   -> Media Foundation hardware MFT (AMD/Intel/NVIDIA
+//   * AMD adapter         -> the VCN hardware encoder through the driver's
+//                            AMF runtime (D3D12 zero-copy, amfrt64.dll); the
+//                            Media Foundation MFT is the fallback
+//   * any other adapter   -> Media Foundation hardware MFT (Intel/NVIDIA
 //                            driver encoders exposed through the OS)
-// The Media Foundation path is 8-bit 4:2:0 only, so HDR (HEVC Main10) export
-// still requires NVENC; the export job states that instead of silently
-// producing an SDR file.
+// The Media Foundation and AMF paths are 8-bit 4:2:0 only, so HDR (HEVC
+// Main10) export still requires NVENC; the export job states that instead of
+// silently producing an SDR file.
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -33,11 +36,12 @@ constexpr std::string_view exportRateControlName(ExportRateControl mode) {
 // (bitstream, bytes, output frame index, keyframe) -> accepted?
 using PacketWriter=std::function<bool(const uint8_t*,size_t,int64_t,bool)>;
 
-enum class EncoderBackend { None, Nvenc, MediaFoundation };
+enum class EncoderBackend { None, Nvenc, AmdVcn, MediaFoundation };
 
 constexpr std::string_view encoderBackendName(EncoderBackend backend) {
     switch(backend) {
     case EncoderBackend::Nvenc: return "NVIDIA-NVENC";
+    case EncoderBackend::AmdVcn: return "AMD-VCN-AMF";
     case EncoderBackend::MediaFoundation: return "MediaFoundation-MFT";
     case EncoderBackend::None: break;
     }

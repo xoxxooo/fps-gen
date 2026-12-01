@@ -12,6 +12,7 @@
 #include <mutex>
 
 #ifdef VEYRA_HAS_AMF
+#include "veyra/gfx/AmfRuntime.h"
 #include "core/Factory.h"
 #include "core/D3D12AMF.h"
 #include "components/FRC.h"
@@ -22,62 +23,8 @@ using Microsoft::WRL::ComPtr;
 
 #ifdef VEYRA_HAS_AMF
 namespace {
-// AMFInit hands out one factory per process; the runtime stays loaded with it.
-struct Runtime {
-    amf::AMFFactory* factory = nullptr;
-    std::string version;
-    std::wstring compiler;
-    bool systemCompiler = false;
-};
-const Runtime& runtime() {
-    static Runtime r;
-    static std::once_flag once;
-    std::call_once(once, [] {
-        // AMF reflects its D3D12 kernels with d3dcompiler_47.dll, loaded by name. The copy Qt
-        // deploys next to the program (6.3.9600, Windows 8.1) cannot reflect them: D3DReflect
-        // returns E_NOINTERFACE and FRC Init fails with AMF_DIRECTX_FAILED (AMF trace,
-        // 2026-11-14). Bind the name to the system copy before AMF asks for it.
-        HMODULE compiler = GetModuleHandleW(L"d3dcompiler_47.dll");
-        if (!compiler) compiler = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        wchar_t compilerPath[MAX_PATH]{}, systemPath[MAX_PATH]{};
-        if (compiler) GetModuleFileNameW(compiler, compilerPath, MAX_PATH);
-        GetSystemDirectoryW(systemPath, MAX_PATH);
-        r.compiler = compilerPath;
-        std::error_code ec;
-        r.systemCompiler = compiler && std::filesystem::equivalent(std::filesystem::path(compilerPath).parent_path(), systemPath, ec);
-        if (!r.systemCompiler)
-            log::warn("amf-frc", "d3dcompiler_47.dll is not the system copy; AMF FRC kernels may fail to load: " +
-                      std::filesystem::path(compilerPath).string());
-        // Only the driver's copy in System32, never one next to the program.
-        HMODULE module = LoadLibraryExW(AMF_DLL_NAME, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
-        if (!module) { log::warn("amf-frc", std::format("AMF runtime not loaded err={}", GetLastError())); return; }
-        auto query = reinterpret_cast<AMFQueryVersion_Fn>(GetProcAddress(module, AMF_QUERY_VERSION_FUNCTION_NAME));
-        auto init = reinterpret_cast<AMFInit_Fn>(GetProcAddress(module, AMF_INIT_FUNCTION_NAME));
-        amf_uint64 installed = 0;
-        if (query) query(&installed);
-        r.version = std::format("{}.{}.{}.{}", AMF_GET_MAJOR_VERSION(installed), AMF_GET_MINOR_VERSION(installed),
-                                AMF_GET_SUBMINOR_VERSION(installed), AMF_GET_BUILD_VERSION(installed));
-        // A runtime older than these headers is asked for its own version.
-        const amf_uint64 requested = installed && installed < AMF_FULL_VERSION ? installed : AMF_FULL_VERSION;
-        const AMF_RESULT result = init ? init(requested, &r.factory) : AMF_FAIL;
-        if (result != AMF_OK || !r.factory) {
-            r.factory = nullptr;
-            log::error("amf-frc", std::format("AMFInit failed result={} runtime={}", int(result), r.version));
-            return;
-        }
-        // Diagnostics only: VEYRA_AMF_TRACE=<file> writes AMF's own debug trace there.
-        wchar_t tracePath[MAX_PATH]{};
-        amf::AMFTrace* trace = nullptr;
-        if (GetEnvironmentVariableW(L"VEYRA_AMF_TRACE", tracePath, MAX_PATH) && r.factory->GetTrace(&trace) == AMF_OK && trace) {
-            trace->SetPath(tracePath);
-            trace->EnableWriter(AMF_TRACE_WRITER_FILE, true);
-            trace->SetGlobalLevel(AMF_TRACE_DEBUG);
-            trace->SetWriterLevel(AMF_TRACE_WRITER_FILE, AMF_TRACE_DEBUG);
-            log::info("amf-frc", "AMF trace enabled (VEYRA_AMF_TRACE)");
-        }
-    });
-    return r;
-}
+// The AMF runtime load (System32 amfrt64.dll, the d3dcompiler_47.dll pinning)
+// lives in AmfRuntime.cpp; shared with the AMD VCN encoder.
 UINT64 fenceValue(ID3D12Fence* fence) {
     UINT64 value = 0; UINT size = sizeof(value);
     return SUCCEEDED(fence->GetPrivateData(AMFFenceValueGUID, &size, &value)) ? value : 0;
@@ -175,7 +122,7 @@ bool AmfFrcBackend::initialize(ID3D12Device* device, ID3D12CommandQueue* queue, 
 #ifdef VEYRA_HAS_AMF
     shutdown();
     auto& p = *p_;
-    const auto& rt = runtime();
+    const auto& rt = amfRuntime();
     p.version = rt.version;
     if (!rt.factory) { log::error("amf-frc", "AMF runtime unavailable; AMD FRC needs an AMD GPU driver"); return false; }
     const auto amfFormat = surfaceFormat(format);
