@@ -44,7 +44,7 @@ bool PreviewGpuSession::computeAllowed(const gfx::AdapterInfo& adapter,const pip
         !desc.color.enabled&&!desc.additionalColorCount&&!desc.antiAliasActive()&&!desc.beautyActive()&&!desc.nrHoldStrength&&desc.nrReuse==NrReuseMode::Off&&
         !desc.nrTemporal&&std::none_of(desc.nrLayersTemporal.begin(),desc.nrLayersTemporal.end(),[](bool enabled){return enabled;})&&
         desc.opticalFlowBackend==OpticalFlowBackend::Nvidia&&desc.enableFg&&
-        desc.frameGenerationBackend==FrameGenerationBackend::Dlss&&(desc.fgMultiplier==2||desc.fgMultiplier==3);
+        engine::fsrFrameGeneration(desc.frameGenerationBackend)&&desc.fgMultiplier==2;
 }
 bool PreviewGpuSession::configureQueue(const pipeline::EnhanceGraphDesc& desc,bool allowAutomatic){
     if(!ring.initialized())return false;
@@ -71,7 +71,7 @@ bool PreviewGpuSession::configureQueue(const pipeline::EnhanceGraphDesc& desc,bo
 bool PreviewGpuSession::prepare(EnhancementSettings settings,unsigned width,unsigned height){
     if(!requestAllowed(settings)||width<64||height<64||width>3840||height>2160)return false;
     const auto start=std::chrono::steady_clock::now();settings=PlayerOptions::from(settings).snapshot();
-    if(!initialize()||!context.adapter().isNvidia||ngx::FgCompatibilitySession::requested(context.adapter().vendorId,context.adapter().deviceId))return false;
+    if(!initialize()||!context.adapter().isNvidia)return false;
     StageRequest request;request.width=width;request.height=height;request.nr=settings.nr;request.sr=settings.sr;
     pipeline::EnhanceGraphDesc desc;describeStages(request,settings,desc);desc.runtimeAbsPath=runtime::localRuntimeDirectory().wstring();
     uint64_t budget=0,before=0;const bool measured=context.videoMemoryInfo(budget,before);

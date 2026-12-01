@@ -215,16 +215,7 @@ add_library(veyra_ngx STATIC
   src/ngx/DlssSrBackend.cpp
     src/ngx/VideoSrBackend.cpp
     src/ngx/TrueHdrBackend.cpp
-  src/ngx/AnrProvider.cpp
-  src/ngx/DlssFgBackend.cpp
-  src/ngx/FgCompatibilitySession.cpp
-  src/ngx/compat/hde/hde64.c
-  src/ngx/AdaMfgUnlock.cpp
-  src/ngx/AmpereMfgUnlock.cpp
-  src/ngx/NvapiArchSpoof.cpp
-  src/ngx/DlssgTransfusion.cpp
 )
-  set_source_files_properties(src/ngx/compat/hde/hde64.c PROPERTIES LANGUAGE CXX)
   veyra_apply_warnings(veyra_ngx)
   target_compile_features(veyra_ngx PUBLIC cxx_std_20)
   target_link_libraries(veyra_ngx PUBLIC veyra_base veyra_gfx d3d11)
@@ -236,22 +227,6 @@ add_library(veyra_ngx STATIC
     "$<IF:$<CONFIG:Debug>,${VEYRA_DLSS_SDK_ROOT}/lib/Windows_x86_64/x64/nvsdk_ngx_s_dbg.lib,${VEYRA_DLSS_SDK_ROOT}/lib/Windows_x86_64/x64/nvsdk_ngx_s.lib>")
   target_compile_definitions(veyra_ngx PUBLIC
     VEYRA_EXPERIMENTAL_LOCAL_DLSSNR=1 VEYRA_HAS_NGX_CORE_CACHE=1 VEYRA_HAS_PAUSED_NR_RESIDUAL_REUSE=1)
-
-  # Diagnostic: exercises the Ada multi-frame unlock against the local DLSS-G
-  # runtime image without involving NGX (works on any NVIDIA adapter).
-  add_executable(veyra_dlssg_unlock_probe tools/dlssg_unlock_probe/main.cpp)
-  target_compile_features(veyra_dlssg_unlock_probe PRIVATE cxx_std_20)
-  target_compile_options(veyra_dlssg_unlock_probe PRIVATE /utf-8 /WX-)
-  target_compile_definitions(veyra_dlssg_unlock_probe PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-  target_link_libraries(veyra_dlssg_unlock_probe PRIVATE veyra_ngx)
-
-  # Diagnostic: exercises the RTX 30 (sm_86) Ampere unlock against the local
-  # DLSS-G runtime image without involving NGX (works on any NVIDIA adapter).
-  add_executable(veyra_dlssg_ampere_probe tools/dlssg_ampere_probe/main.cpp)
-  target_compile_features(veyra_dlssg_ampere_probe PRIVATE cxx_std_20)
-  target_compile_options(veyra_dlssg_ampere_probe PRIVATE /utf-8 /WX-)
-  target_compile_definitions(veyra_dlssg_ampere_probe PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
-  target_link_libraries(veyra_dlssg_ampere_probe PRIVATE veyra_ngx)
 endif()
 
 add_executable(veyra_runtime_probe
@@ -339,18 +314,6 @@ if(VEYRA_ENABLE_EXPERIMENTAL_DLSSNR)
     VEYRA_SHADER_DIR="${CMAKE_BINARY_DIR}/shaders")
   target_link_libraries(veyra_nr_probe PRIVATE veyra_gfx veyra_ngx)
 
-  # Phase 6: DLSSG truth harness + WASAPI audio probe.
-  add_executable(veyra_fg_harness
-    tools/fg_harness/main.cpp
-    tools/fg_harness/fg_test.cpp
-    tools/fg_harness/audio_test.cpp
-    tools/nr_harness/harness_util.cpp
-  )
-  veyra_apply_warnings(veyra_fg_harness)
-  target_compile_features(veyra_fg_harness PRIVATE cxx_std_20)
-  target_compile_definitions(veyra_fg_harness PRIVATE
-    UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-  target_link_libraries(veyra_fg_harness PRIVATE veyra_gfx veyra_ngx ole32 mmdevapi avrt)
 endif()
 
 # YUV→RGB shader is shared between the media pipeline and the harness.
@@ -1505,7 +1468,6 @@ add_executable(veyra_sound_profile_tests tests/unit/SoundProfileTests.cpp src/si
   target_link_libraries(veyra_export_queue_tests PRIVATE veyra_engine)
   target_compile_features(veyra_export_worker_failure_tests PRIVATE cxx_std_20)
   target_link_libraries(veyra_export_worker_failure_tests PRIVATE veyra_engine)
-  add_executable(veyra_fg_lifecycle_tests tests/integration/FgLifecycleTests.cpp)
   add_executable(veyra_fg_settings_tests tests/integration/FgSettingsTests.cpp)
   add_executable(veyra_fg_sustained_tests tests/integration/FgSustainedTests.cpp)
   target_compile_features(veyra_fg_sustained_tests PRIVATE cxx_std_20)
@@ -1545,9 +1507,6 @@ add_executable(veyra_sound_profile_tests tests/unit/SoundProfileTests.cpp src/si
   target_link_libraries(veyra_audio_track_output_tests PRIVATE veyra_engine)
   target_compile_features(veyra_fg_settings_tests PRIVATE cxx_std_20)
   target_link_libraries(veyra_fg_settings_tests PRIVATE veyra_engine)
-  target_compile_features(veyra_fg_lifecycle_tests PRIVATE cxx_std_20)
-  target_compile_definitions(veyra_fg_lifecycle_tests PRIVATE VEYRA_PROJECT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
-  target_link_libraries(veyra_fg_lifecycle_tests PRIVATE veyra_engine)
   target_compile_features(veyra_export_frame_pool_tests PRIVATE cxx_std_20)
   target_compile_definitions(veyra_export_frame_pool_tests PRIVATE VEYRA_PROJECT_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
   target_link_libraries(veyra_export_frame_pool_tests PRIVATE veyra_engine)
@@ -2016,7 +1975,7 @@ add_executable(veyra_sr_reconstruction_tests tests/integration/SrReconstructionT
   target_link_libraries(veyra_repair_fg_tests PRIVATE veyra_pipeline veyra_sinks veyra_nvof)
 
   # Headless quality-core runner (Playbook R3.3): the phase5 gate's quality
-  add_library(veyra_engine STATIC src/engine/EngineController.cpp src/engine/EngineWatchdog.cpp src/engine/PreviewGpuSession.cpp src/engine/EngineControllerImage.cpp src/engine/PosterFrame.cpp src/engine/EffectChain.cpp src/engine/PresetLibrary.cpp src/ui/PlayerUiFacade.cpp src/engine/TiledImageProcessor.cpp src/engine/PresetStore.cpp src/engine/VideoPresenter.cpp src/engine/DisplayStateService.cpp src/engine/VideoExportJob.cpp src/engine/ExportStreams.cpp src/engine/ExportQueue.cpp src/engine/ExportJobManager.cpp src/engine/Subtitles.cpp src/engine/FgCompatibilityProbe.cpp src/engine/LiveRecorder.cpp src/engine/PushPartWriter.cpp src/engine/ReplayBuffer.cpp src/engine/MicrophoneCapture.cpp src/engine/PushHud.cpp src/engine/PushHudSampler.cpp src/engine/RecordingCompare.cpp src/engine/RecordingComparePlan.cpp src/engine/LiveStream.cpp src/engine/Mp4Finalize.cpp src/engine/PushAudioMix.cpp src/engine/PushStreamOverlay.cpp src/engine/PushLayerSources.cpp src/engine/PushLayerSourcesShape.cpp src/engine/PushAuxAudio.cpp src/engine/PushAuxFifo.cpp src/engine/PushQuality.cpp src/engine/PushQualityProbe.cpp src/engine/PushInputLatency.cpp src/engine/PushInputLatencyProbe.cpp)
+  add_library(veyra_engine STATIC src/engine/EngineController.cpp src/engine/EngineWatchdog.cpp src/engine/PreviewGpuSession.cpp src/engine/EngineControllerImage.cpp src/engine/PosterFrame.cpp src/engine/EffectChain.cpp src/engine/PresetLibrary.cpp src/ui/PlayerUiFacade.cpp src/engine/TiledImageProcessor.cpp src/engine/PresetStore.cpp src/engine/VideoPresenter.cpp src/engine/DisplayStateService.cpp src/engine/VideoExportJob.cpp src/engine/ExportStreams.cpp src/engine/ExportQueue.cpp src/engine/ExportJobManager.cpp src/engine/Subtitles.cpp src/engine/LiveRecorder.cpp src/engine/PushPartWriter.cpp src/engine/ReplayBuffer.cpp src/engine/MicrophoneCapture.cpp src/engine/PushHud.cpp src/engine/PushHudSampler.cpp src/engine/RecordingCompare.cpp src/engine/RecordingComparePlan.cpp src/engine/LiveStream.cpp src/engine/Mp4Finalize.cpp src/engine/PushAudioMix.cpp src/engine/PushStreamOverlay.cpp src/engine/PushLayerSources.cpp src/engine/PushLayerSourcesShape.cpp src/engine/PushAuxAudio.cpp src/engine/PushAuxFifo.cpp src/engine/PushQuality.cpp src/engine/PushQualityProbe.cpp src/engine/PushInputLatency.cpp src/engine/PushInputLatencyProbe.cpp)
   target_sources(veyra_pipeline PRIVATE src/guidance/AmdOpticalFlow.cpp
     src/guidance/GpuDisOpticalFlow.cpp third_party/gpu-dis/src/gpu/native_strict_dis_provider.cpp)
   target_include_directories(veyra_pipeline PRIVATE third_party/gpu-dis/src/gpu)

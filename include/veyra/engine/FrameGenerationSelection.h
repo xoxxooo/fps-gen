@@ -21,21 +21,23 @@ struct FrameGenerationAvailability {
 };
 // A fresh profile on an AMD RX 9000 starts on FSR 4 ML, AMD's ML frame
 // generation; when the driver's provider does not offer it, the engine switches
-// to FSR 3.1 at 2X and says so. Other AMD and Intel GPUs start on FSR 3.1.
+// to FSR 3.1 at 2X and says so. Other AMD and Intel GPUs start on FSR 3.1. This
+// fork has no NVIDIA-hosted frame generation left, so every other vendor starts
+// on the cross-vendor FSR 3.1 too (rather than on a backend that cannot run).
 constexpr FrameGenerationBackend defaultFrameGenerationBackend(uint32_t vendor, bool rx9000 = false) {
-    return vendor == 0x1002 && rx9000 ? FrameGenerationBackend::Fsr4
-        : vendor == 0x1002 || vendor == 0x8086 ? FrameGenerationBackend::Fsr : FrameGenerationBackend::Dlss;
+    return vendor == 0x1002 && rx9000 ? FrameGenerationBackend::Fsr4 : FrameGenerationBackend::Fsr;
 }
 // Keep usable manual choices. An unavailable saved choice prefers FSR 4 ML where
 // it is offered (RX 9000), then the cross-vendor FSR 3.1, then XeSS; never an
-// experimental provider.
+// experimental provider, and never the NVIDIA-hosted backends this fork no
+// longer carries (a legacy DLSS/ANR/VFG saved value is remapped here, or by
+// describeStages when it reaches a graph).
 constexpr FrameGenerationBackend restoredFrameGenerationBackend(
     FrameGenerationBackend saved, FrameGenerationAvailability available) {
     if (available.supports(saved)) return saved;
     if (available.fsr4) return FrameGenerationBackend::Fsr4;
     if (available.fsr) return FrameGenerationBackend::Fsr;
     if (available.xess) return FrameGenerationBackend::XeSS;
-    if (available.dlss) return FrameGenerationBackend::Dlss;
     return saved; // No provider: the caller disables the effect with its reason.
 }
 }

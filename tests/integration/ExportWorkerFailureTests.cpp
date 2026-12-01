@@ -1,5 +1,4 @@
 #include "veyra/engine/ExportJobManager.h"
-#include "veyra/engine/FgCompatibilityProbe.h"
 #include "ExportColorChainTest.h"
 #include <chrono>
 #include <filesystem>
@@ -8,17 +7,12 @@
 
 int wmain(int argc,wchar_t** argv){
     using namespace veyra::engine;
-    wchar_t executable[32768]{};
-    if(!GetModuleFileNameW(nullptr,executable,32768))return 1;
-    setFgCompatibilityProbeExecutable(executable);
     if(argc==3&&std::wstring_view(argv[1])==L"--export-worker"){
         const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
         const int result=runExportWorker(reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)));
         if(SUCCEEDED(com))CoUninitialize();
         return result;
     }
-    if(argc==3&&std::wstring_view(argv[1])==L"--fg-compat-probe")
-        return runFgCompatibilityProbe(reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)));
     if(argc!=4)return 2;
     const std::wstring mode=argv[1];
     if(mode==L"color-chain"){

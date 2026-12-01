@@ -97,15 +97,15 @@ inline pipeline::SrOutput runningSrOutput(const EnhancementSettings& s,bool nvid
 // Source-format fields (hdrInput, rgbInput, packedInput, ...), hdrOutput and
 // host hooks are left untouched: the caller owns those.
 // PushFPS Crosshair Hold (pipeline/PushOverlay.h): the methods it serves. The interface's rows hold the same
-// list by name ("vfg", "amdfrc", "pushflow", "dlss", "fsr3", "fsr4"): change them together.
+// list by name ("amdfrc", "pushflow", "fsr3", "fsr4"): change them together.
 constexpr bool crosshairHoldMethod(FrameGenerationBackend backend){
     return backend==FrameGenerationBackend::Vfg||backend==FrameGenerationBackend::AmdFrc||backend==FrameGenerationBackend::PushFlow||
-        backend==FrameGenerationBackend::Dlss||fsrFrameGeneration(backend);
+        fsrFrameGeneration(backend);
 }
 static_assert(crosshairHoldMethod(FrameGenerationBackend::Vfg)&&crosshairHoldMethod(FrameGenerationBackend::AmdFrc)&&crosshairHoldMethod(FrameGenerationBackend::PushFlow)&&
-    crosshairHoldMethod(FrameGenerationBackend::Dlss)&&crosshairHoldMethod(FrameGenerationBackend::Fsr)&&crosshairHoldMethod(FrameGenerationBackend::Fsr4)&&
-    !crosshairHoldMethod(FrameGenerationBackend::Anr)&&!crosshairHoldMethod(FrameGenerationBackend::XeSS),
-    "Crosshair Hold: every method the graph runs itself, never ANR (its output exists only after the list is submitted) nor XeSS (it presents its own frames)");
+    crosshairHoldMethod(FrameGenerationBackend::Fsr)&&crosshairHoldMethod(FrameGenerationBackend::Fsr4)&&
+    !crosshairHoldMethod(FrameGenerationBackend::Dlss)&&!crosshairHoldMethod(FrameGenerationBackend::Anr)&&!crosshairHoldMethod(FrameGenerationBackend::XeSS),
+    "Crosshair Hold: every method the graph runs itself, never the removed NVIDIA backends (DLSS/ANR) nor XeSS (it presents its own frames)");
 inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const EnhancementSettings& savedSettings,
                                                pipeline::EnhanceGraphDesc& desc) {
     desc.fixedExecutionPlan.reset();desc.fixedExecutionPlanError.clear();
@@ -117,17 +117,29 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     }
     std::optional<EnhancementSettings> exportSettings;
     if(request.exportJob)exportSettings=freezeExportSettings(savedSettings);
-    // This fork ships no NVIDIA VFG backend: a setting that still asks for it
-    // (a saved preset) runs on PushFlow instead. PushFlow's tiers are 0-2 and
-    // it interpolates up to 4X, so the VFG choices carry over clamped.
-    std::optional<EnhancementSettings> legacyVfg;
-    if((exportSettings?*exportSettings:savedSettings).frameGenerationBackend==FrameGenerationBackend::Vfg){
-        legacyVfg=exportSettings?*exportSettings:savedSettings;
-        legacyVfg->frameGenerationBackend=FrameGenerationBackend::PushFlow;
-        legacyVfg->multiplier=std::min(legacyVfg->multiplier,4u);
-        legacyVfg->vfgQuality=std::min(legacyVfg->vfgQuality,2u);
+    // This fork ships no NVIDIA-hosted frame generation: a setting that still
+    // asks for one of the removed backends (a saved preset) is remapped here,
+    // in this one place, before any stage reads it.
+    //   VFG  -> PushFlow: its tiers are 0-2 and it interpolates up to 4X, so the
+    //           VFG choices carry over clamped.
+    //   DLSS -> FSR 4 ML,  ANR -> FSR 4 ML: both were 2X-or-more on the NVIDIA
+    //           provider and FSR's frame generation is 2X, so the multiplier is
+    //           clamped to 2. A GPU without FSR 4 falls back through
+    //           restoredFrameGenerationBackend before it ever gets here.
+    std::optional<EnhancementSettings> legacyFg;
+    const auto requestedBackend=(exportSettings?*exportSettings:savedSettings).frameGenerationBackend;
+    if(requestedBackend==FrameGenerationBackend::Vfg||requestedBackend==FrameGenerationBackend::Dlss||requestedBackend==FrameGenerationBackend::Anr){
+        legacyFg=exportSettings?*exportSettings:savedSettings;
+        if(requestedBackend==FrameGenerationBackend::Vfg){
+            legacyFg->frameGenerationBackend=FrameGenerationBackend::PushFlow;
+            legacyFg->multiplier=std::min(legacyFg->multiplier,4u);
+            legacyFg->vfgQuality=std::min(legacyFg->vfgQuality,2u);
+        }else{
+            legacyFg->frameGenerationBackend=FrameGenerationBackend::Fsr4;
+            legacyFg->multiplier=std::min(legacyFg->multiplier,2u);
+        }
     }
-    const auto& settings=legacyVfg?*legacyVfg:(exportSettings?*exportSettings:savedSettings);
+    const auto& settings=legacyFg?*legacyFg:(exportSettings?*exportSettings:savedSettings);
     auto chain=toChain(settings);
     bool lowLatency=!request.exportJob&&settings.lowLatency&&request.nr;
     if(request.nodeOrder){
@@ -189,7 +201,7 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     desc.enableFg=request.fg&&(request.exportJob
         ? exportFrameGenerationSupported(settings.frameGenerationBackend,request.nvidiaAdapter)
         : request.nvidiaAdapter||crossVendorFrameGeneration(settings.frameGenerationBackend));
-    desc.fgMultiplier=legacyVfg?std::min(request.fgMultiplier,4u):request.fgMultiplier;
+    desc.fgMultiplier=legacyFg?(requestedBackend==FrameGenerationBackend::Vfg?std::min(request.fgMultiplier,4u):std::min(request.fgMultiplier,2u)):request.fgMultiplier;
     desc.videoSrQuality=settings.videoSrQuality;
     desc.dlssSrModel=settings.dlssSrModel;
     describeNrLayers(settings,desc);
@@ -227,7 +239,7 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     desc.flowQuality=settings.flow;
     desc.contentRate=settings.content;
     desc.opticalFlowBackend=settings.opticalFlowBackend;
-    desc.amdFlowHalfResolution=settings.amdFlowHalfResolution;desc.fgMotionRefine=settings.fgMotionRefine;desc.dlssgLite=settings.dlssgLite;desc.hudLock=settings.hudLock;
+    desc.amdFlowHalfResolution=settings.amdFlowHalfResolution;desc.fgMotionRefine=settings.fgMotionRefine;desc.hudLock=settings.hudLock;
     // PushFPS: only while the graph generates frames, so the choice never rebuilds a graph it has no part in.
     desc.hudStill=desc.enableFg&&pipeline::hudstill::wanted();
     // PushFPS Crosshair Hold: for every method the graph itself runs and whose output it can write to before it is

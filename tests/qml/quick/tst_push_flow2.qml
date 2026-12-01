@@ -68,7 +68,7 @@ Item {
             response.readLive()
             memory.readLive()
         }
-        function cleanup() { veyra.qualityModel = null; veyra.fgBackendName = "dlss"; veyra.hasSource = true }
+        function cleanup() { veyra.qualityModel = null; veyra.fgBackendName = "fsr3"; veyra.hasSource = true }
         function control(item, name) { const c = findChild(item, name); verify(c !== null, name); return c }
 
         // --- the frame quality test's worst frame and worst place -------------------------------

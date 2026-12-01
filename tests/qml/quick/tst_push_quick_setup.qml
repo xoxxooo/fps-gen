@@ -1261,7 +1261,7 @@ Item {
             // Crosshair Hold's state is not Subtitle Hold's.
             veyra.liveStats = ({ running: true, crosshairHoldState: 1, crosshairHoldPixels: 240 }); quick.liveStats = veyra.liveStats
             compare(row.hint, waiting)
-            veyra.fgBackendName = "anr"; verify(!row.methodOk && sw.checked, "with ANR it says so and keeps the choice")
+            veyra.fgBackendName = "xess"; verify(!row.methodOk && sw.checked, "with XeSS it says so and keeps the choice")
             veyra.fgBackendName = was
             veyra.liveStats = ({}); quick.liveStats = veyra.liveStats
             sw.toggled(false)
@@ -1299,8 +1299,8 @@ Item {
             veyra.liveStats = ({ running: true, crosshairHoldState: 1, crosshairHoldPixels: 240 }); quick.liveStats = veyra.liveStats
             // Every method the graph runs itself takes it (the list engine/GraphDescription.h crosshairHoldMethod
             // holds); with the one that cannot it says so, and the choice is kept.
-            for (const own of ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"]) { veyra.fgBackendName = own; verify(row.methodOk, own); compare(row.hint, running, own) }
-            for (const method of ["anr"]) {
+            for (const own of ["amdfrc", "pushflow", "fsr3", "fsr4"]) { veyra.fgBackendName = own; verify(row.methodOk, own); compare(row.hint, running, own) }
+            for (const method of ["xess"]) {
                 veyra.fgBackendName = method
                 verify(!row.methodOk, method)
                 verify(row.hint !== running && row.hint !== looking && row.hint !== waiting && row.hint !== off, method + ": it says that this method cannot use it")

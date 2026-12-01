@@ -1,5 +1,4 @@
 #include "veyra/engine/EngineController.h"
-#include "veyra/engine/FgCompatibilityProbe.h"
 #include "veyra/Log.h"
 #include <chrono>
 #include <filesystem>
@@ -9,13 +8,7 @@
 int wmain(int argc,wchar_t** argv) {
     using namespace veyra::engine;
     using namespace std::chrono_literals;
-    wchar_t executable[32768]{};
-    if(!GetModuleFileNameW(nullptr,executable,32768))return 2;
-    setFgCompatibilityProbeExecutable(executable);
-    if(argc==3&&std::wstring_view(argv[1])==L"--fg-compat-probe")
-        return runFgCompatibilityProbe(reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)));
     if(argc!=3&&argc!=4)return 2;
-    const bool probeFailure=argc==4&&std::wstring_view(argv[3])==L"probe-failure";
     const bool backendSwitch=argc==4&&std::wstring_view(argv[3])==L"backend-switch";
     // FSR 4 ML on an adapter whose provider does not offer it (any non-RX 9000,
     // such as this NVIDIA test machine): the engine switches to FSR 3.1 at 2X.
@@ -25,7 +18,7 @@ int wmain(int argc,wchar_t** argv) {
     // driver's AMF runtime may drive that GPU too) or turns FG off with a notice.
     const bool amdFrc=argc==4&&std::wstring_view(argv[3])==L"amdfrc";
     const bool amdFrcRefused=argc==4&&std::wstring_view(argv[3])==L"amdfrc-other";
-    if(argc==4&&!probeFailure&&!backendSwitch&&!fsr4Fallback&&!amdFrc&&!amdFrcRefused)return 2;
+    if(argc==4&&!backendSwitch&&!fsr4Fallback&&!amdFrc&&!amdFrcRefused)return 2;
     const HRESULT com=CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     if(FAILED(com))return 2;
     std::filesystem::create_directories(argv[2]);
@@ -58,20 +51,6 @@ int wmain(int argc,wchar_t** argv) {
         };
         engine.open(window,argv[1],{});
         check(wait([](const auto& s){return s.frames>=12&&!s.fgActive&&s.generated==0;}),"plain playback");
-        if(probeFailure&&!failures){
-            const auto before=engine.snapshot();
-            auto settings=before.desired;
-            settings.nr=settings.sr=false;
-            settings.frameGenerationBackend=FrameGenerationBackend::Dlss;
-            settings.multiplier=6;
-            const auto started=std::chrono::steady_clock::now();
-            check(engine.requestSettings(settings),"request failing provider");
-            check(wait([&](const auto& s){return !s.applying&&!s.fgActive&&!s.backendWarning.empty()&&
-                s.applied.multiplier==1&&s.frames>=before.frames+12&&s.generated==before.generated;},15),
-                "failed probe restores advancing playback within 15 seconds");
-            std::cout<<"Probe recovery elapsedMs="<<std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now()-started).count()<<std::endl;
-        }
         if(backendSwitch){
             struct Request{FrameGenerationBackend backend;unsigned multiplier;};
             // Leaving unlocked XeSS used to cache a false 2X hardware limit;
@@ -144,7 +123,7 @@ int wmain(int argc,wchar_t** argv) {
             }
         }
         for(const unsigned multiplier:{2u,6u,1u,6u}){
-            if(probeFailure||backendSwitch||fsr4Fallback||amdFrc||amdFrcRefused)break;
+            if(backendSwitch||fsr4Fallback||amdFrc||amdFrcRefused)break;
             if(failures)break;
             const auto beforeSwitch=engine.snapshot();
             auto settings=beforeSwitch.desired;

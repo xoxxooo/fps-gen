@@ -1,5 +1,4 @@
 #include "veyra/engine/ExportJobManager.h"
-#include "veyra/engine/FgCompatibilityProbe.h"
 #include "veyra/sink/WasapiAudioSink.h"
 #include <chrono>
 #include <filesystem>
@@ -33,7 +32,6 @@ bool verifyExport(const std::filesystem::path& output){
     return audio.open(output.wstring())&&audio.tracks().size()==1&&audio.tracks()[0].language=="eng"&&verifyPcm(audio,audio.tracks()[0].streamIndex,880);
 }
 int wmain(int argc,wchar_t** argv){
-    wchar_t executable[32768]{};GetModuleFileNameW(nullptr,executable,32768);setFgCompatibilityProbeExecutable(executable);
     CoInitializeEx(nullptr,COINIT_MULTITHREADED);
     if(argc==3&&std::wstring_view(argv[1])==L"--export-worker")return runExportWorker(reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)));
     if(argc!=3)return 2;

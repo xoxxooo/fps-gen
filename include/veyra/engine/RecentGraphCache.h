@@ -3,7 +3,6 @@
 #include "veyra/gfx/D3D12DeviceContext.h"
 #include "veyra/engine/EffectChain.h"
 #include "veyra/Log.h"
-#include "veyra/ngx/FgCompatibilitySession.h"
 #include <filesystem>
 #include <format>
 #include <algorithm>
@@ -61,7 +60,7 @@ public:
     bool retain(std::unique_ptr<pipeline::EnhanceGraph>& graph,Key key,uint64_t bytes){
         evict("replace");uint64_t budget=0,usage=0;
         if(!graph||graph->failedBackend()!=FailedBackend::None||!bytes||!key.nrFileBytes||
-            ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)||FAILED(context_.device()->GetDeviceRemovedReason())||
+            FAILED(context_.device()->GetDeviceRemovedReason())||
             !context_.videoMemoryInfo(budget,usage)||!fits(budget,usage,bytes)){
             log::info("feature-cache",std::format("event=miss reason=budget-or-session key={} bytes={} usage={} budget={}",label(key),bytes,usage,budget));return false;}
         graph_=std::move(graph);key_=std::move(key);bytes_=bytes;

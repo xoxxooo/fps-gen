@@ -177,7 +177,7 @@ constexpr ContentRate currentContentRate(ContentRate mode) {
 enum class AudioSyncMode { Automatic, Manual, Off };
 enum class HdrOutputMode { Hdr10, ScRgb };
 enum class MotionSource { Zero, OpticalFlow, Automatic };
-constexpr bool motionUsesFlow(MotionSource source,FrameGenerationBackend backend=FrameGenerationBackend::Dlss) {
+constexpr bool motionUsesFlow(MotionSource source,FrameGenerationBackend backend=FrameGenerationBackend::Fsr) {
     // VFG, AMD FRC and PushFlow estimate motion themselves from the two pictures.
     return backend!=FrameGenerationBackend::Vfg&&backend!=FrameGenerationBackend::AmdFrc&&backend!=FrameGenerationBackend::PushFlow&&
         (source==MotionSource::OpticalFlow||(source==MotionSource::Automatic&&backend!=FrameGenerationBackend::XeSS));
@@ -449,7 +449,7 @@ struct EnhancementSettings {
         return false;
     }
     uint32_t multiplier=1;
-    FrameGenerationBackend frameGenerationBackend=FrameGenerationBackend::Dlss;
+    FrameGenerationBackend frameGenerationBackend=FrameGenerationBackend::Fsr;
     // PushFlow tier: 0 Fast, 1 Balanced (default), 2 Quality (the field is
     // shared with the removed NVIDIA VFG backend, whose saved values 0-2 are
     // identical and 3-5 are clamped down to Quality when a preset loads).
@@ -500,9 +500,10 @@ struct EnhancementSettings {
     // source (2026-11-13; VFG estimates its own motion). A global control kept in shell
     // preferences.
     bool fgMotionRefine=true;
-    // UI "DLSS 性能模式": NVIDIA's DLSS-G performance mode (ngx/DlssgLite.h),
+    // (removed) NVIDIA's DLSS-G performance mode used to switch the runtime
+    // directory the NGX core loaded from; this fork runs no NGX frame
+    // generation, so the field is gone with it.
     // DLSS frame generation only. A global control kept in shell preferences.
-    bool dlssgLite=false;
     // PushFPS "自适应倍率": the multiplier is a ceiling and each source pair uses the
     // one whose output lands closest to the target (engine/PushAdaptiveFg.h). Changes
     // only the per-pair multiplier, never the graph, so it is left out of the
@@ -588,7 +589,6 @@ struct EnhancementSettings {
         // vectors (DLSS, FSR, ANR; XeSS only with the optical-flow source; never VFG).
         if(!(multiplier>1&&motionUsesFlow(fgMotion,frameGenerationBackend)))
             active.fgMotionRefine=defaults.fgMotionRefine;
-        if(!(multiplier>1&&frameGenerationBackend==FrameGenerationBackend::Dlss))active.dlssgLite=defaults.dlssgLite;
         if(!(multiplier>2))active.fgAdaptive=defaults.fgAdaptive;
         if(!(multiplier>1))active.pacingRepair=defaults.pacingRepair;
         // XeSS generates inside its own presenter; HUD Lock works on graph frame generation.

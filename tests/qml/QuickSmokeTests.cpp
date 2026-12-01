@@ -175,12 +175,12 @@ QtObject {
     property var replayState: ({saved: 0, active: false, path: ""})
     signal replayChanged()
     // PushFPS optimiser, game presets, latency readout and sharing (src/ui/bridge/PushFps.cpp).
-    property string fgBackendName: "dlss"
+    property string fgBackendName: "fsr3"
     property int fgMotionSource: 1
     property int flowQuality: 1
     property int opticalFlowChoice: 0
     property bool amdFlowHalf: false
-    property var fgBackendChoices: [{id: "dlss", label: "DLSS"}]
+    property var fgBackendChoices: [{id: "fsr3", label: "FSR 3.1"}]
     property string fgProviderText: ""
     property bool amdNrGpu: false
     property int vfgQuality: 1
@@ -235,13 +235,8 @@ QtObject {
     function pushCopyFile(path) { lastCopiedFile = path; return true }
     function pushOpenDiscord() { discordOpened++; return true }
     function pushShareToDiscord(path) { lastSharedFile = path; return true }
-    property bool anrInstalled: false
-    property int anrInstallCalls: 0
     property string lastOpenedLink: ""
-    function pushAnrState() { return { installed: anrInstalled, folder: "C:/PushFPS/runtime/experimental/anr", name: "Apex Neural Rendering (ANR)", maker: "Apex Compute", url: "anr-url" } }
-    function pushInstallAnr() { anrInstallCalls++; anrInstalled = true; return true }
-    function pushOpenAnrFolder() { return true }
-    function pushLinkUrl(key) { return ["repo", "issues", "veyra", "anr", "anrReleases", "apex", "discord", "controlDocs"].indexOf(key) >= 0 ? "link-" + key : "" }
+    function pushLinkUrl(key) { return ["repo", "issues", "veyra", "creator", "discord", "controlDocs"].indexOf(key) >= 0 ? "link-" + key : "" }
     function pushOpenLink(key) { lastOpenedLink = key; return pushLinkUrl(key).length > 0 }
     function pushImportTextFile(title) { return importFileText }
     function pushExportTextFile(title, name, text) { lastExportText = text; return true }

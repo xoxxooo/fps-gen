@@ -59,7 +59,6 @@ extern "C" {
 
 #pragma warning(push, 0)
 #include <nvsdk_ngx.h>
-#include <nvsdk_ngx_defs_dlssg.h>
 #pragma warning(pop)
 
 #include "../nr_harness/harness_util.h"
@@ -73,7 +72,6 @@ extern "C" {
 #include "veyra/pipeline/EnhanceGraph.h"
 #include "veyra/media/FFmpegDemuxer.h"
 #include "veyra/media/FFmpegVideoDecoder.h"
-#include "veyra/ngx/DlssFgBackend.h"
 #include "veyra/ngx/DlssNrParameters.h"
 #include "veyra/ngx/DlssNrRuntimeAdapter.h"
 #include "veyra/ngx/DlssSrBackend.h"

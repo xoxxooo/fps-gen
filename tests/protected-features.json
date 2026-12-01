@@ -70,7 +70,7 @@
     },
     {
      "file": "src/pipeline/EnhanceGraph.cpp",
-     "contains": "amfFrcActive() || pushFlowActive() ||"
+     "contains": "return fsrActive() || amfFrcActive() || pushFlowActive();"
     },
     {
      "file": "tests/qml/quick/tst_push_optimize.qml",
@@ -1731,7 +1731,7 @@
   },
   {
    "id": "F64",
-   "what": "Crosshair Hold (off unless switched on): a crosshair (strokes, a dot, a ring) that stands still in the middle of a moving picture is found, taken out of the frames AMD FRC, PushFlow, DLSS frame generation and FSR are given, and laid back over what they make (never ANR or XeSS); a picture without one is never marked, nor is scenery that stands still while something passes elsewhere in the zone, so its generated frames are what they are without the switch; with the switch off the methods are given the real frames themselves; the shaders decide every pixel as the rule in plain C++ does; the row and the log say what the engine says: whether the pass runs, and how many pixels it holds (never only that the switch is on).",
+   "what": "Crosshair Hold (off unless switched on): a crosshair (strokes, a dot, a ring) that stands still in the middle of a moving picture is found, taken out of the frames AMD FRC, PushFlow and FSR are given, and laid back over what they make (never XeSS, and never the NVIDIA-hosted backends this fork no longer has); a picture without one is never marked, nor is scenery that stands still while something passes elsewhere in the zone, so its generated frames are what they are without the switch; with the switch off the methods are given the real frames themselves; the shaders decide every pixel as the rule in plain C++ does; the row and the log say what the engine says: whether the pass runs, and how many pixels it holds (never only that the switch is on).",
    "guards": [
     {
      "file": "tests/unit/PushOverlayTests.cpp",
@@ -1850,16 +1850,12 @@
      "contains": "!crosshairHoldMethod(FrameGenerationBackend::Anr)&&!crosshairHoldMethod(FrameGenerationBackend::XeSS)"
     },
     {
-     "file": "src/pipeline/EnhanceGraph.cpp",
-     "contains": "fe.hdr=hdr10Output();fe.backbuffer=colour;"
-    },
-    {
      "file": "tests/qml/quick/tst_push_quick_setup.qml",
      "ci": "tst_push_quick_setup",
-     "contains": "for (const own of [\"amdfrc\", \"pushflow\", \"dlss\", \"fsr3\", \"fsr4\"])"
+     "contains": "for (const own of [\"amdfrc\", \"pushflow\", \"fsr3\", \"fsr4\"])"
     }
    ],
-   "needs_hardware": "A real card and a real game: the rule was found on frames of a real game and measured in plain C++, and the shaders and the graph were compared with it on the software renderer. The pass has been seen on one card (the 4.4.0 try, the method not named); what DLSS frame generation and FSR make of frames with the crosshair taken out has been read, never run."
+   "needs_hardware": "A real card and a real game: the rule was found on frames of a real game and measured in plain C++, and the shaders and the graph were compared with it on the software renderer. The pass has been seen on one card (the 4.4.0 try, the method not named); what FSR makes of frames with the crosshair taken out has been read, never run."
   },
   {
    "id": "F65",

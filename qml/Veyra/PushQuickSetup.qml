@@ -1696,7 +1696,7 @@ VGroup {
         onToggled: open => quick.setSectionOpen("hud", open)
         // Crosshair Hold (pipeline/PushOverlay.h): off unless switched on. The crosshair is found in the middle of the
         // screen, taken out of what frame generation is given and laid back over what it makes. For every method the
-        // graph runs itself (AMD FRC, PushFlow, DLSS frame generation, FSR): not XeSS, not ANR.
+        // graph runs itself (AMD FRC, PushFlow, FSR): not XeSS.
         VRow {
             id: crosshairHold
             objectName: "pushfps-crosshair-row"
@@ -1708,7 +1708,7 @@ VGroup {
             // pass really runs and whether it has a crosshair, never only that the switch is on.
             readonly property int holdPixels: Number(quick.liveStats.crosshairHoldPixels || 0)
             readonly property bool on: veyra.preferences.pushCrosshairHold === true
-            readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+            readonly property bool methodOk: ["amdfrc", "pushflow", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
             hint: !quick.ownTechPossible ? (quick.fgPossible ? qsTr("XeSS 自己生成画面，不能同时使用") : (Support.status(veyra, "frame-generation").reason || ""))
                 : on && !methodOk ? qsTr("这种补帧方式暂不支持，请换一种补帧方式")
                 : on && holdState === 2 ? qsTr("没能在这台电脑上启动，补帧照常运行（原因见日志）")
@@ -1735,7 +1735,7 @@ VGroup {
             readonly property int holdState: Number(quick.liveStats.subtitleHoldState || 0)
             readonly property int holdPixels: Number(quick.liveStats.subtitleHoldPixels || 0)
             readonly property bool on: veyra.preferences.pushSubtitleHold === true
-            readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+            readonly property bool methodOk: ["amdfrc", "pushflow", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
             hint: !quick.ownTechPossible ? (quick.fgPossible ? qsTr("XeSS 自己生成画面，不能同时使用") : (Support.status(veyra, "frame-generation").reason || ""))
                 : on && !methodOk ? qsTr("这种补帧方式暂不支持，请换一种补帧方式")
                 : on && holdState === 2 ? qsTr("没能在这台电脑上启动，补帧照常运行（原因见日志）")

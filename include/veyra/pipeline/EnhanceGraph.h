@@ -71,8 +71,6 @@ class NgxCoreCache;
 class DlssSrBackend;
 class VideoSrBackend;
 class TrueHdrBackend;
-class DlssFgBackend;
-class FgCompatibilitySession;
 class DlssNrRuntimeAdapter;
 class NvOfSession;
 }
@@ -154,7 +152,7 @@ struct EnhanceGraphDesc {
     // its result is the source (as for the Video Effects families).
     bool firstSrRuns(uint32_t quality)const{return dualSr&&videoSrQuality==quality&&firstSrEnlarges();}
     uint32_t fgMultiplier=2;
-    engine::FrameGenerationBackend frameGenerationBackend=engine::FrameGenerationBackend::Dlss;
+    engine::FrameGenerationBackend frameGenerationBackend=engine::FrameGenerationBackend::Fsr;
     uint32_t vfgQuality=1;
     // PushFlow only: the motion size chosen apart from the tier (0 = the tier's own; pushflow/PushFlowMotion.h).
     // The engine rebuilds the graph when it changes.
@@ -176,8 +174,6 @@ struct EnhanceGraphDesc {
     // XeSS motion refinement with the optical-flow source (UI "边缘神盾"): FlowRefine/
     // FlowFill plus NVOF forward-backward or FidelityFX FlowClaim. Off: validated flow.
     bool fgMotionRefine=true;
-    // DLSS-G performance mode (ngx/DlssgLite.h): DLSS frame generation only.
-    bool dlssgLite=false;
     bool hudLock=false; // PushFPS Live HUD Lock (PushHudLock.h), graph frame generation only
     bool hudStill=false; // PushFPS still rule (PushHudStill.h): what stands still in front of a moving picture keeps its real pixels
     bool subtitleHold=false;  // PushFPS Subtitle Hold: the same pass in the subtitle band (overlay::subtitleZoneFor)
@@ -565,8 +561,6 @@ struct EnhanceGraphDesc {
     std::wstring runtimeAbsPath; // absolute runtime_local/nvidia path
     // Optional stage instrumentation hook (GPU timing experiments).
     std::function<void(const char*)> stageMark;
-    // Product host supplies a cancellable, isolated compatibility startup probe.
-    std::function<bool(const EnhanceGraphDesc&,const gfx::D3D12DeviceContext&)> compatibilityPreflight;
     // Output dither step for the 8/10-bit write paths, in coded units. -1 keeps
     // the product default (one LSB while the colour grade is active, nothing
     // otherwise) so ungraded output stays byte-identical; tests and diagnostics
@@ -940,12 +934,6 @@ public:
     uint64_t nrCreateResult() const { return nrResult_; }
     uint64_t failedNgxResult() const;
     const std::wstring& driverRequirementNotice() const {return driverRequirementNotice_;}
-    // DLSS-G performance mode: 0 not requested (or not DLSS FG), 1 active,
-    // 2 its runtime is missing, 3 this GPU keeps the default runtime (RTX
-    // 40/30 multi-frame patches are audited for 310.9.1 only).
-    uint32_t dlssgLiteState() const {return dlssgLiteState_;}
-    bool fgCapabilityAvailable() const { return fgCapsAvailable_; }
-    int fgMultiFrameCountMax() const { return fgMultiFrameMax_; }
     // Scenario toggles (probe/UI): gates only; the feature handles stay alive.
     // setNrEnabled also refreshes the section-5 blit SRV (slot 2) so the
     // videoFrame source follows workRgba (NR off) or finalRgba (NR on).
@@ -965,15 +953,6 @@ private:
     bool initFsrFg();
     bool initAmfFrc();
     bool initPushFlow();
-    // RTX 40 series: opens the Blackwell-only multi-frame gate in the mapped
-    // DLSS-G runtime. Never touched on any other architecture.
-    void applyAdaMfgUnlock();
-    void applyAmpereMfgUnlock();
-    // RTX 30 only: must run before the NGX core initializes the provider, which
-    // resolves NvAPI_GPU_GetArchInfo once and caches the architecture decision.
-    void prepareAmpereFgSpoof();
-    bool ampereSpoofed_ = false;
-    std::unique_ptr<ngx::FgCompatibilitySession> fgCompatibility_;
     bool createComputePasses();
 
     gfx::D3D12DeviceContext& context_;
@@ -1070,8 +1049,6 @@ private:
     ComPtr<ID3D12Resource> exclusionVideo_[2],exclusionScratch_,exclusionUi_[2];
     ComputePass exclusionPass_;
     bool composeExclusion(ID3D12GraphicsCommandList*,unsigned outputIndex,unsigned rawParity,bool ui);
-    ComPtr<ID3D12Resource> fgDisable_[kGeneratedPoolSlots],fgDisableReadback_[kGeneratedPoolSlots],fgDisableInit_;
-    std::array<const volatile uint8_t*,kGeneratedPoolSlots> fgDisableMapped_{};
     ComPtr<ID3D12Resource> nrZeroMotion_;
     ComPtr<ID3D12Resource> nrZeroDepth_;
     ComPtr<ID3D12Resource> nvofRawTex_;
@@ -1260,7 +1237,6 @@ private:
     std::unique_ptr<VfxSrBackend> vfxSrBackend_;
     std::unique_ptr<VfxSrBackend> firstVfxSrBackend_;
     std::unique_ptr<ngx::TrueHdrBackend> videoHdrBackend_;
-    std::unique_ptr<ngx::DlssFgBackend> fgBackend_;
     std::unique_ptr<gfx::FsrFgPresenter> fsrFgBackend_;
     std::unique_ptr<gfx::AmfFrcBackend> amfFrc_;
     std::unique_ptr<pushflow::PushFlowBackend> pushFlow_;
@@ -1289,15 +1265,9 @@ private:
     uint32_t fsrAuxW_=0,fsrAuxH_=0;
     NVSDK_NGX_Parameter* ngxParams_ = nullptr;
     uint64_t nrResult_ = 0;
-    uint64_t fgInitResult_ = 0;
-    std::wstring driverRequirementNotice_;
-    uint32_t dlssgLiteState_ = 0;
-    std::wstring dlssgDirectory_;
     uint32_t nrSeh_ = 0;
     // Init1Ext succeeded: Shutdown1 is owed before the snippet DLL is unloaded.
     bool nrSnippetInitialized_ = false;
-    bool fgCapsAvailable_ = false;
-    int fgMultiFrameMax_ = 0;
 
     // Per-run state.
     uint64_t realFrameIndex_ = 0;

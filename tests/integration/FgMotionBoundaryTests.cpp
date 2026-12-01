@@ -181,7 +181,7 @@ struct Accumulator {
 int wmain(int argc,wchar_t** argv){
     if(argc!=5)return 2;
     const std::filesystem::path dir=argv[1];const std::wstring backend=argv[2],sceneName=argv[3],variant=argv[4];
-    const bool fsr=backend==L"fsr";if(!fsr&&backend!=L"dlss")return 2;
+    const bool fsr=backend==L"fsr";if(!fsr)return 2;
     const bool orbit=sceneName==L"orbit";if(!orbit&&sceneName!=L"walk")return 2;
     const int mode=variant==L"zero"?0:variant==L"product"?1:variant==L"ideal"?2:variant==L"blocky"?3:variant==L"zeroband"?4:variant==L"inverted"?5:variant==L"garbage"?6:variant==L"nrflow"?7:variant==L"nrzero"?8:variant==L"product-only"?9:variant==L"zero-only"?10:variant==L"auto-only"?11:-1;if(mode<0)return 2;
     std::filesystem::create_directories(dir);CoInitializeEx(nullptr,COINIT_MULTITHREADED);
@@ -192,7 +192,7 @@ int wmain(int argc,wchar_t** argv){
     pipeline::EnhanceGraph graph(ctx,ring);pipeline::EnhanceGraphDesc gd;
     gd.sourceWidth=gd.workWidth=W;gd.sourceHeight=gd.workHeight=H;gd.flowWidth=FlowW;gd.flowHeight=FlowH;gd.rgbInput=true;
     gd.enableNr=false;gd.enableSr=false;gd.enableFg=true;gd.fgMultiplier=2;
-    gd.frameGenerationBackend=fsr?engine::FrameGenerationBackend::Fsr:engine::FrameGenerationBackend::Dlss;
+    gd.frameGenerationBackend=engine::FrameGenerationBackend::Fsr;
     gd.fgMotion=mode==11?engine::MotionSource::Automatic:mode==1||mode==9?engine::MotionSource::OpticalFlow:engine::MotionSource::Zero;
     if(mode==7||mode==8){gd.enableNr=true;gd.nrWidth=FlowW;gd.nrHeight=FlowH;gd.nrMotion=mode==7?engine::MotionSource::OpticalFlow:engine::MotionSource::Zero;gd.enableNvofStandalone=mode==7;}
     const bool probe=mode!=1&&mode<7;

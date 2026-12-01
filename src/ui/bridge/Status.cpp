@@ -464,7 +464,7 @@ void QmlPlayerBridge::updateRunStatus() {
             case engine::FrameGenerationBackend::XeSS: backend = tr("XeSS"); break;
             case engine::FrameGenerationBackend::Fsr: backend = tr("FSR 3.1"); break;
             case engine::FrameGenerationBackend::Fsr4: backend = tr("FSR 4 ML"); break;
-            case engine::FrameGenerationBackend::Anr: backend = QStringLiteral("ANR FG"); break;
+            case engine::FrameGenerationBackend::Anr: backend = QStringLiteral("FSR 4 ML"); break; // a legacy saved choice runs as FSR 4
             case engine::FrameGenerationBackend::AmdFrc: backend = QStringLiteral("AMD FRC"); break;
             case engine::FrameGenerationBackend::PushFlow: backend = QStringLiteral("PushFlow"); break;
             case engine::FrameGenerationBackend::Vfg: backend = QStringLiteral("PushFlow"); break; // a legacy saved choice runs as PushFlow

@@ -21,7 +21,7 @@ Item {
         width: 150
         options: [
             { id: "pushflow", label: "PushFlow · Console frame generation · AMD GPUs", gold: true },
-            { id: "anr", label: "ANR FG · Very poor quality · Local experiment", danger: true }
+            { id: "fsr3", label: "FSR 3.1 · Cross-vendor frame generation", danger: true }
         ]
         value: options[0].label
         displayValue: "PushFlow · Console frame generation · AMD GPUs"

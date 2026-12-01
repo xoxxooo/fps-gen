@@ -25,7 +25,7 @@ bool run(unsigned width,unsigned height,bool nr,const std::filesystem::path& dir
     gd.rgbInput=true;gd.stillImage=true;gd.enableFg=false;gd.enableNr=nr;gd.noFeatures=!nr;
     gd.runtimeAbsPath=(std::filesystem::path(VEYRA_PROJECT_ROOT)/"runtime_local/nvidia").wstring();
     if(!graph.initialize(gd)||!graph.createViews())return false;
-    if(graph.fgCapabilityAvailable()||graph.fgCreated())return false;
+    if(graph.fgCreated())return false;
     graph.setFgEnabled(true);if(graph.fgEnabled())return false;
     engine::EnhancementSettings settings;settings.multiplier=2;
     if(graph.applySettings(settings))return false;

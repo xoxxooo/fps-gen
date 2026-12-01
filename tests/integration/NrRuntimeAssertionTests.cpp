@@ -11,7 +11,6 @@
 // here instead of on a user's 30-series card.
 
 #include "veyra/ngx/NrArchitecturePolicy.h"
-#include "veyra/ngx/AmpereMfgUnlock.h"
 
 #include <cstdint>
 #include <iostream>
@@ -113,24 +112,6 @@ void auditAmpereRewriteVersionPolicy()
     check("310.8.9 stays exempt", !nrRuntimeNeedsAmpereRewrite(ms089, ls089));
 }
 
-// The Ada and Ampere provider unlocks must never both believe they own the
-// same provider: the 310.9.1 module is patched by DlssgTransfusion, and the
-// 310.7 unlocks apply only to the audited 310.7 bytes.
-void auditUnlockOwnership()
-{
-    using namespace veyra::ngx;
-
-    check("ampere unlock starts unapplied", !AmpereMfgUnlock::applied());
-    // apply() returns a State report, not a bool: a null module must produce a
-    // report that did not apply and found no module.
-    const auto refused = AmpereMfgUnlock::apply(nullptr, true, 0);
-    check("ampere unlock rejects a null module",
-          !refused.applied && !refused.moduleFound && !refused.identityVerified);
-    check("ampere unlock still unapplied after refusal", !AmpereMfgUnlock::applied());
-    check("ampere unlock snapshot agrees with applied",
-          AmpereMfgUnlock::snapshot().applied == AmpereMfgUnlock::applied());
-}
-
 } // namespace
 
 int main()
@@ -138,7 +119,6 @@ int main()
     std::cout << "=== NR runtime audit assertions ===" << std::endl;
     auditNrArchitectureRewriteScope();
     auditAmpereRewriteVersionPolicy();
-    auditUnlockOwnership();
     std::cout << "failures=" << failures << std::endl;
     return failures == 0 ? 0 : 1;
 }

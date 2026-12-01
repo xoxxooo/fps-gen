@@ -16,6 +16,5 @@ function option(api, id, label, key) {
 
 function fgBackendShortLabel(option) {
     if (!option) return ""
-    if (option.id === "anr") return "ANR FG"
     return option.label || ""
 }

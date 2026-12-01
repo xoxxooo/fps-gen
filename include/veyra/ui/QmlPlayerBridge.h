@@ -485,16 +485,11 @@ class QmlPlayerBridge : public QObject {
     Q_PROPERTY(bool amdFlowHalf READ amdFlowHalf WRITE setAmdFlowHalf NOTIFY settingsChanged)
     // 边缘神盾: refined optical-flow motion for XeSS (EnhancementSettings::fgMotionRefine).
     Q_PROPERTY(bool edgeAegis READ edgeAegis WRITE setEdgeAegis NOTIFY settingsChanged)
-    // DLSS 性能模式: NVIDIA's DLSS-G performance mode (EnhancementSettings::dlssgLite);
-    // available when the package carries its runtime (runtime/experimental/dlssg-lite).
-    Q_PROPERTY(bool dlssgLite READ dlssgLite WRITE setDlssgLite NOTIFY settingsChanged)
     // PushFPS 自适应倍率: EnhancementSettings::fgAdaptive (engine/PushAdaptiveFg.h).
     Q_PROPERTY(bool fgAdaptive READ fgAdaptive WRITE setFgAdaptive NOTIFY settingsChanged)
     // PushFPS 帧节奏修复 (engine/PushPacingRepair.h) and 实时 HUD 锁定 (pipeline/PushHudLock.h).
     Q_PROPERTY(bool pacingRepair READ pacingRepair WRITE setPacingRepair NOTIFY settingsChanged)
     Q_PROPERTY(bool hudLock READ hudLock WRITE setHudLock NOTIFY settingsChanged)
-    Q_PROPERTY(bool dlssgLiteAvailable READ dlssgLiteAvailable CONSTANT)
-    Q_PROPERTY(QString dlssgLiteHint READ dlssgLiteHint NOTIFY snapshotChanged)
     Q_PROPERTY(int contentRate READ contentRate WRITE setContentRate NOTIFY settingsChanged)
     Q_PROPERTY(int hdrOutputMode READ hdrOutputMode WRITE setHdrOutputMode NOTIFY settingsChanged)
     Q_PROPERTY(int fgMotionSource READ fgMotionSource WRITE setFgMotionSource NOTIFY settingsChanged)
@@ -1214,16 +1209,12 @@ public:
     void setAmdFlowHalf(bool value);
     bool edgeAegis() const;
     void setEdgeAegis(bool value);
-    bool dlssgLite() const;
-    void setDlssgLite(bool value);
     bool fgAdaptive() const;
     void setFgAdaptive(bool value);
     bool pacingRepair() const;
     void setPacingRepair(bool value);
     bool hudLock() const;
     void setHudLock(bool value);
-    bool dlssgLiteAvailable() const;
-    QString dlssgLiteHint() const;
     int contentRate() const;
     void setContentRate(int value);
     int displaySync() const;
@@ -1586,12 +1577,7 @@ public:
     Q_INVOKABLE bool pushOpenLanguageSettings();
     Q_INVOKABLE QString pushImportTextFile(const QString& title);
     Q_INVOKABLE bool pushExportTextFile(const QString& title, const QString& suggestedName, const QString& text);
-    // Apex Neural Rendering: install the package the user downloaded from Apex Compute
-    // (a .zip, or its nvngx_dlssg.dll) into runtime\experimental\anr; nothing is downloaded.
-    Q_INVOKABLE QVariantMap pushAnrState() const;
-    Q_INVOKABLE bool pushInstallAnr();
-    Q_INVOKABLE bool pushOpenAnrFolder();
-    // Credits and links from Brand.h: "repo", "veyra", "anr", "anrReleases", "apex".
+    // Credits and links from Brand.h: "repo", "veyra", "creator", "discord".
     Q_INVOKABLE bool pushOpenLink(const QString& key);
     // PushFPS going live (src/ui/bridge/PushStream.cpp, engine/LiveStream.h): the outputs are in the
     // pref streamTargets; their stream keys are stored encrypted with Windows DPAPI under the output's

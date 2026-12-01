@@ -1,5 +1,4 @@
 #include "veyra/engine/EngineController.h"
-#include "veyra/engine/FgCompatibilityProbe.h"
 #include "veyra/Log.h"
 #include <chrono>
 #include <filesystem>
@@ -10,11 +9,6 @@
 int wmain(int argc,wchar_t** argv){
     using namespace veyra::engine;
     using Clock=std::chrono::steady_clock;
-    wchar_t executable[32768]{};
-    GetModuleFileNameW(nullptr,executable,32768);
-    setFgCompatibilityProbeExecutable(executable);
-    if(argc==3&&std::wstring_view(argv[1])==L"--fg-compat-probe")
-        return runFgCompatibilityProbe(reinterpret_cast<HANDLE>(_wcstoui64(argv[2],nullptr,10)));
     if(argc!=7&&argc!=8&&argc!=9)return 2; // optional target ratio, then live-1440p profile
     const bool xessProfile=argc==9&&std::wstring_view(argv[8])==L"file-xess-4k";
     const bool nr900Profile=argc==9&&std::wstring_view(argv[8])==L"file-4k-nr900";

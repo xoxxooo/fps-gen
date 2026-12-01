@@ -7,7 +7,6 @@
 #include "veyra/gfx/NvidiaVrr.h"
 #include "veyra/media/NetworkInput.h"
 #include "veyra/media/FormatBadgeWindow.h"
-#include "veyra/ngx/DlssgLite.h"
 #include "veyra/RuntimePaths.h"
 #include "veyra/ui/GamePassthrough.h"
 #include <array>
@@ -146,7 +145,6 @@ namespace Gdiplus { using std::min; using std::max; }
 #include <dxgi1_6.h>
 #include <wrl/client.h>
 #include "veyra/ngx/NrArchitecturePolicy.h"
-#include "veyra/ngx/FgCompatibilitySession.h"
 #include "veyra/source/CaptureCardSource.h"
 #include "veyra/source/DeckLinkCapture.h"
 #include "veyra/source/CaptureSignalProbe.h"

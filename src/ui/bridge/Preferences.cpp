@@ -22,7 +22,6 @@
 #include <QJsonParseError>
 #include "veyra/engine/LiveStream.h"
 #include <QRegularExpression>
-#include "veyra/ngx/AnrProvider.h"
 #include "veyra/gfx/AmfFrcBackend.h"
 #include "veyra/ui/UpdateChecker.h"
 
@@ -101,10 +100,6 @@ QVariantList QmlPlayerBridge::readComponentList() const {
     // Read from the runtime manifest the build produces rather than a list written
     // by hand here, so the page cannot claim a component the package lacks.
     QVariantList out;
-    const auto anrDirectory=ngx::AnrProvider::directory(runtime::localRuntimeDirectory().wstring());
-    if constexpr(brand::kAnrFrameGeneration)  // PushFPS: ANR is not offered (Brand.h)
-        out<<QVariantMap{{"name",QStringLiteral("ANR FG")},{"detail",QString::fromStdWString(anrDirectory)},
-            {"loaded",ngx::AnrProvider::available(runtime::localRuntimeDirectory().wstring())},{"experimental",true}};
     // AMD FRC: the AMF runtime of the AMD driver, never shipped with Veyra or PushFPS.
     wchar_t systemDirectory[MAX_PATH]{};GetSystemDirectoryW(systemDirectory,MAX_PATH);
     out<<QVariantMap{{"name",QStringLiteral("AMD FRC (AMF)")},{"detail",QString::fromWCharArray(systemDirectory)+QStringLiteral("\\amfrt64.dll")},
@@ -201,7 +196,7 @@ bool QmlPlayerBridge::enhancementPrewarmAvailable() const {
     // PreviewGpuSession::prepare refuses RTX 30/40 (patched FG sessions keep the
     // full NGX lifetime), so the switch must not look usable there either.
     const auto gpu=effectGpu();
-    return gpu.vendor==0x10DE&&!ngx::FgCompatibilitySession::requested(gpu.vendor,gpu.deviceId);
+    return gpu.vendor==0x10DE;
 }
 void QmlPlayerBridge::scheduleEnhancementPrewarm(){
     QTimer::singleShot(2000,this,[this]{

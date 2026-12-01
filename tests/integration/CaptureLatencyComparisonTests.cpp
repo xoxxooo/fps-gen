@@ -12,7 +12,7 @@ int wmain(int argc, wchar_t** argv) {
     using namespace veyra::engine;
     using Clock = std::chrono::steady_clock;
     if (argc != 3 && argc != 7 && argc != 8 && argc != 9) return 2;
-    const std::wstring backend = argc >= 7 ? argv[3] : L"dlss";
+    const std::wstring backend = argc >= 7 ? argv[3] : L"fsr4";
     const unsigned multiplier = argc >= 7 ? _wtoi(argv[4]) : 4;
     const bool native = argc >= 7 && std::wstring_view(argv[5]) == L"native";
     const bool resize = argc >= 7 && std::wstring_view(argv[6]) == L"resize";
@@ -23,7 +23,7 @@ int wmain(int argc, wchar_t** argv) {
     const unsigned width = profile == L"1440p60" ? 2560 : 3840;
     const unsigned height = profile == L"1440p60" ? 1440 : 2160;
     const double fps = profile == L"1440p60" ? 60.0 : 30.0;
-    if ((backend != L"dlss" && backend != L"xess") || (multiplier != 2 && multiplier != 4)) return 2;
+    if ((backend != L"fsr4" && backend != L"xess") || (multiplier != 2 && multiplier != 4)) return 2;
     const int seconds = _wtoi(argv[2]);
     if (seconds < 3 || seconds > 120) return 2;
     const std::filesystem::path dir = argv[1];
@@ -58,7 +58,7 @@ int wmain(int argc, wchar_t** argv) {
     GetMonitorInfoW(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST), &monitor);
     DEVMODEW dm{}; dm.dmSize = sizeof(dm); EnumDisplaySettingsW(monitor.szDevice, ENUM_CURRENT_SETTINGS, &dm);
     std::cout << "capture=VC-007PRO input=" << width << 'x' << height << " fps=" << format->fps << " NV12 formatIndex=" << format->index
-        << " audio=WASAPI-muted NR=" << (native ? "native" : "realtime1080") << " FG=" << (backend == L"xess" ? "XeSS" : "DLSS") << multiplier
+        << " audio=WASAPI-muted NR=" << (native ? "native" : "realtime1080") << " FG=" << (backend == L"xess" ? "XeSS" : "FSR4") << multiplier
         << " bufferMode=" << bufferMode << " resize=" << resize << " SR=off sync=default-off window=1280x760 display="
         << dm.dmPelsWidth << 'x' << dm.dmPelsHeight << '@' << dm.dmDisplayFrequency << std::endl;
     int failures = 0;
@@ -69,7 +69,7 @@ int wmain(int argc, wchar_t** argv) {
         engine.setVolume(0, true);
         EnhancementSettings settings; settings.nr = true; settings.sr = false; settings.multiplier = multiplier;
         settings.captureBuffer = static_cast<veyra::source::CaptureBufferMode>(bufferMode);
-        settings.frameGenerationBackend = backend == L"xess" ? FrameGenerationBackend::XeSS : FrameGenerationBackend::Dlss;
+        settings.frameGenerationBackend = backend == L"xess" ? FrameGenerationBackend::XeSS : FrameGenerationBackend::Fsr4;
         if (native) settings.nrPolicy = veyra::pipeline::NrSizePolicy::Native;
         engine.open(window, path, PlayerOptions::from(settings));
         auto wait = [&](auto predicate, int ms) {

@@ -7,28 +7,27 @@ namespace veyra::ui {
 // --- frame generation --------------------------------------------------------
 QString QmlPlayerBridge::fgBackendName() const {
     switch(settings().frameGenerationBackend){
-    case engine::FrameGenerationBackend::Dlss:return QStringLiteral("dlss");
+    case engine::FrameGenerationBackend::Dlss:return QStringLiteral("fsr4"); // legacy saved choice: runs as FSR 4 ML
     case engine::FrameGenerationBackend::XeSS:return QStringLiteral("xess");
     case engine::FrameGenerationBackend::Fsr:return QStringLiteral("fsr3");
     case engine::FrameGenerationBackend::Fsr4:return QStringLiteral("fsr4");
     case engine::FrameGenerationBackend::Vfg:return QStringLiteral("pushflow"); // legacy saved choice: runs as PushFlow
-    case engine::FrameGenerationBackend::Anr:return QStringLiteral("anr");
+    case engine::FrameGenerationBackend::Anr:return QStringLiteral("fsr4"); // legacy saved choice: runs as FSR 4 ML
     case engine::FrameGenerationBackend::AmdFrc:return QStringLiteral("amdfrc");
     case engine::FrameGenerationBackend::PushFlow:return QStringLiteral("pushflow");
     }
     return {};
 }
 QVariantList QmlPlayerBridge::fgBackendChoices() const {
-    // Fork (AMD-only): the NVIDIA backends (DLSS frame generation, VFG) are not offered.
+    // Fork (AMD-only): every NVIDIA-hosted backend (DLSS frame generation, VFG,
+    // ANR through the NGX host) is not offered.
     QVariantList choices = {
         QVariantMap{{"id","pushflow"},{"label",tr("PushFlow · PushFPS 自研 · 2X～4X")}},
-        QVariantMap{{"id","anr"},{"label",tr("ANR FG · Apex Compute · 实验")},{"danger",true}},
         QVariantMap{{"id","xess"},{"label",tr("Intel XeSS · 实验")}},
         QVariantMap{{"id","fsr3"},{"label",tr("FSR 3.1 · 2X")}},
         QVariantMap{{"id","fsr4"},{"label",tr("FSR 4 ML · RX 9000")}},
         QVariantMap{{"id","amdfrc"},{"label",tr("AMD FRC · 视频补帧 · 2X")}}
     };
-    if constexpr (!brand::kAnrFrameGeneration) choices.removeAt(1);  // PushFPS: ANR is not offered (Brand.h)
     const auto caps = effectCapabilities();
     for (auto& choice : choices) {
         auto row = choice.toMap();
@@ -40,7 +39,6 @@ QVariantList QmlPlayerBridge::fgBackendChoices() const {
     return choices;
 }
 QString QmlPlayerBridge::fgProviderText() const {
-    if(fgBackendName()==QLatin1String("anr"))return tr("Apex Neural Rendering · 2X～6X · 视频估算输入，效果与速度以实际运行结果为准");
     const auto& s=impl_->snapshot;
     if(engine::fsrFrameGeneration(s.applied.frameGenerationBackend)&&s.applied.multiplier>1&&!s.fsrProviderVersion.empty())
         return tr("实际运行：FSR %1 · 2X").arg(QString::fromStdString(s.fsrProviderVersion));
@@ -52,7 +50,7 @@ QString QmlPlayerBridge::fgProviderText() const {
     if(fgBackendName()==QLatin1String("xess"))
         return fgMaxMultiplier()<4?tr("当前 XeSS 模块未匹配 3X / 4X 解锁版本；2X 可用，请在组件页核对版本"):
             tr("2X 为原生路径，3X / 4X 为实验解锁；失败原因见诊断");
-    return tr("NVIDIA RTX 补帧；倍率以运行库实际能力为准");
+    return tr("补帧正在运行");
 }
 // XeSS ceiling (SettingsWindow): 4X with the audited unlock provider, else 2X,
 // or a running session's reported interpolation count above 2X.
@@ -70,17 +68,15 @@ int xessCeiling(const engine::PlayerSnapshot& s) {
     return std::max(cap, seen);
 }
 void QmlPlayerBridge::setFgBackendName(const QString& value) {
-    if(value!=QLatin1String("anr")&&value!=QLatin1String("dlss")&&value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("vfg")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("pushflow")){emit notice(tr("未知补帧后端"),true);return;}
+    if(value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("pushflow")){emit notice(tr("未知补帧后端"),true);return;}
     const auto availability = effectCapabilities().value(value).toMap();
     if (!availability.value("available").toBool()) { emit notice(availability.value("reason").toString(), true); emit settingsChanged(); return; }
     auto s = settings();
-    const auto want = value == QLatin1String("anr") ? engine::FrameGenerationBackend::Anr
-                    : value == QLatin1String("xess") ? engine::FrameGenerationBackend::XeSS
+    const auto want = value == QLatin1String("xess") ? engine::FrameGenerationBackend::XeSS
                     : value == QLatin1String("fsr3") ? engine::FrameGenerationBackend::Fsr
                     : value == QLatin1String("fsr4") ? engine::FrameGenerationBackend::Fsr4
                     : value == QLatin1String("amdfrc") ? engine::FrameGenerationBackend::AmdFrc
-                    : value == QLatin1String("pushflow") ? engine::FrameGenerationBackend::PushFlow
-                    : engine::FrameGenerationBackend::Dlss;
+                    : engine::FrameGenerationBackend::PushFlow;
     if (s.frameGenerationBackend == want) return;
     if (want == engine::FrameGenerationBackend::Fsr4 && !fsr4Possible()) {
         // Keep the previous choice; the menu snaps back to it.
@@ -113,14 +109,11 @@ int QmlPlayerBridge::fgMaxMultiplier() const {
     // new context validates it. XeSS: 4X with the audited unlock provider, else
     // 2X, or what a running session already reported above 2X.
     const auto& s = impl_->snapshot;
-    if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Anr)
-        return s.applied.frameGenerationBackend==engine::FrameGenerationBackend::Anr&&s.fgCapabilityKnown&&s.fgMultiFrameMax>0?std::clamp(s.fgMultiFrameMax+1,2,6):6;
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Vfg)return 8;
     if(settings().frameGenerationBackend==engine::FrameGenerationBackend::PushFlow)return 4;
     if(engine::twoXFrameGeneration(settings().frameGenerationBackend))return 2;
     if (settings().frameGenerationBackend == engine::FrameGenerationBackend::XeSS)
         return xessCeiling(s);
-    if (s.fgCapabilityKnown && s.fgMultiFrameMax > 0) return std::clamp(s.fgMultiFrameMax + 1, 2, 6);
     return 6;
 }
 
@@ -133,7 +126,7 @@ QVariantList QmlPlayerBridge::fgMultiplierChoices() const {
     const int ceiling = xess ? std::min(fgMaxMultiplier(), 4) : fgMaxMultiplier();
     QVariantList out;
     const auto choices=settings().frameGenerationBackend==engine::FrameGenerationBackend::Vfg?
-        std::span<const uint32_t>(engine::kVfgMultiplierChoices):settings().frameGenerationBackend==engine::FrameGenerationBackend::Anr?std::span<const uint32_t>(engine::kAnrMultiplierChoices):std::span<const uint32_t>(engine::kFgMultiplierChoices);
+        std::span<const uint32_t>(engine::kVfgMultiplierChoices):std::span<const uint32_t>(engine::kFgMultiplierChoices);
     for (const auto choice : choices) {
         const int m = int(choice);
         if (m < 2 || m > ceiling) continue;
@@ -223,16 +216,6 @@ void QmlPlayerBridge::setEdgeAegis(bool value) {
     if (!impl_->savePrefs()) veyra::log::warn("ui-prefs", "edge aegis not saved");
     emit settingsChanged();
 }
-bool QmlPlayerBridge::dlssgLite() const { return settings().dlssgLite; }
-void QmlPlayerBridge::setDlssgLite(bool value) {
-    auto s = settings();
-    if (s.dlssgLite == value) return;
-    s.dlssgLite = value;
-    if (!impl_->commit(std::move(s))) { emit notice(tr("引擎未接受 DLSS 性能模式，原设置保留"), true); return; }
-    impl_->prefs[QStringLiteral("dlssgPerformance")] = value;
-    if (!impl_->savePrefs()) veyra::log::warn("ui-prefs", "DLSS performance mode not saved");
-    emit settingsChanged();
-}
 // PushFPS adaptive multiplier: a live per-pair choice, never a graph rebuild.
 bool QmlPlayerBridge::fgAdaptive() const { return settings().fgAdaptive; }
 void QmlPlayerBridge::setFgAdaptive(bool value) {
@@ -265,17 +248,6 @@ void QmlPlayerBridge::setHudLock(bool value) {
     impl_->prefs[QStringLiteral("hudLock")] = value;
     if (!impl_->savePrefs()) veyra::log::warn("ui-prefs", "HUD lock not saved");
     emit settingsChanged();
-}
-bool QmlPlayerBridge::dlssgLiteAvailable() const {
-    static const bool present = ngx::dlssgLiteRuntimePresent(runtime::localRuntimeDirectory());
-    return present;
-}
-QString QmlPlayerBridge::dlssgLiteHint() const {
-    if (!dlssgLiteAvailable()) return tr("此软件包没有附带性能模式所需的 DLSS 帧生成 310.9.16 运行库");
-    const auto& s = impl_->snapshot;
-    if (s.running && s.dlssgLiteState == 3) return tr("目前只支持 RTX 50 系列：40/30 系的多帧解锁只适用于原版运行库");
-    if (s.running && s.dlssgLiteState == 1) return tr("生效中：NVIDIA DLSS 帧生成性能模式（测试版）");
-    return tr("NVIDIA 新增的性能模式（测试版）：补帧更省 GPU，高倍率更稳，画质可能略降；导出仍用标准模式");
 }
 int QmlPlayerBridge::contentRate() const { return int(engine::currentContentRate(settings().content)); }
 void QmlPlayerBridge::setContentRate(int value) {

@@ -29,7 +29,7 @@ Item {
         const want = 30 * m
         let fps = want, latency = 20
         if (b === "pushflow") latency = root.pushflowLatency
-        if (b === "dlss") latency = 24
+        if (b === "fsr4") latency = 24
         if (b === "fsr3") fps = Math.min(want, 60)
         if (veyra.nrAnyEnabled) fps = want * 0.8
         const generated = b === root.broken ? 0 : Math.round(600 * (m - 1) / m)
@@ -41,11 +41,11 @@ Item {
         when: windowShown
         function init() {
             veyra.preferences = ({ pushGameFps: 30 })
-            veyra.fgEnabled = false; veyra.fgMultiplier = 1; veyra.fgBackendName = "dlss"
+            veyra.fgEnabled = false; veyra.fgMultiplier = 1; veyra.fgBackendName = "fsr4"
             veyra.outputRateMode = 0; veyra.outputCustomFps = 0; veyra.nrAnyEnabled = false; veyra.srEnabled = false
             veyra.displayRefreshHz = 144
-            veyra.fgBackendChoices = [{ id: "dlss", label: "DLSS" }, { id: "fsr3", label: "FSR 3" }, { id: "pushflow", label: "PushFlow" },
-                                      { id: "anr", label: "ANR", danger: true }, { id: "xess", label: "XeSS" },
+            veyra.fgBackendChoices = [{ id: "fsr4", label: "FSR 4 ML" }, { id: "fsr3", label: "FSR 3" }, { id: "pushflow", label: "PushFlow" },
+                                      { id: "xess", label: "XeSS" },
                                       { id: "amdfrc", label: "AMD FRC", disabled: true, note: "needs an AMD GPU" }]
             veyra.fgMultiplierChoices = [{id:"1"},{id:"2"},{id:"3"},{id:"4"}]
             root.pushflowLatency = 18
@@ -63,7 +63,7 @@ Item {
         function test_measured_quality_picks_the_winner() {
             veyra.preferences = ({ pushGameFps: 30, pushOptimizeGoal: "picture" })
             veyra.qualityModel = function(backend) {
-                return { score: backend === "dlss" ? 91 : backend === "pushflow" ? 42 : 30, psnr: backend === "dlss" ? 36.5 : 29.0, blendPsnr: 27.0,
+                return { score: backend === "fsr4" ? 91 : backend === "pushflow" ? 42 : 30, psnr: backend === "fsr4" ? 36.5 : 29.0, blendPsnr: 27.0,
                          gainOverBlend: 2, realPsnr: 44, hudPsnr: 33, hudSamples: 10, badShare: 0.02, onTime: 0.99 }
             }
             const startsBefore = veyra.qualityStarts
@@ -71,9 +71,9 @@ Item {
             tryCompare(opt, "phase", "done", 15000)
             veyra.qualityModel = null
             verify(veyra.qualityStarts > startsBefore, "the quality test ran")
-            compare(opt.best.config.backend, "dlss", "the best measured picture wins, not the fixed order")
-            const dlss = opt.steps.find(s => s.config.backend === "dlss" && s.result && s.result.quality)
-            verify(dlss && dlss.result.quality.psnr === 36.5, "the result keeps the measured PSNR")
+            compare(opt.best.config.backend, "fsr4", "the best measured picture wins, not the fixed order")
+            const fsr4 = opt.steps.find(s => s.config.backend === "fsr4" && s.result && s.result.quality)
+            verify(fsr4 && fsr4.result.quality.psnr === 36.5, "the result keeps the measured PSNR")
             const record = JSON.parse(veyra.preferences.pushBenchmark)
             compare(record.v, 3)
             verify(record.steps.some(x => x.quality === 91), "the record keeps the scores")
@@ -83,7 +83,7 @@ Item {
             opt.start()
             tryCompare(opt, "phase", "done", 15000)
             verify(opt.qualityUnsupported, "an untestable source is remembered")
-            compare(opt.best.config.backend, "dlss", "the fixed order decides")
+            compare(opt.best.config.backend, "pushflow", "the fixed order decides")
         }
         function test_needs_a_picture() {
             veyra.liveStats = ({ running: false })
@@ -96,10 +96,10 @@ Item {
             opt.start()
             tryCompare(opt, "phase", "done", 15000)
             verify(opt.best !== null)
-            compare(opt.best.config.backend, "dlss", "highest quality method that held 120 FPS")
+            compare(opt.best.config.backend, "pushflow", "highest quality method that held 120 FPS")
             compare(opt.best.config.target, "120")
             compare(opt.best.config.enhance, false, "AI enhancement could not hold 120 here")
-            compare(veyra.fgBackendName, "dlss")
+            compare(veyra.fgBackendName, "pushflow")
             compare(veyra.fgMultiplier, 4)
             compare(veyra.outputRateMode, 2)
             compare(veyra.outputCustomFps, 120)
@@ -107,7 +107,6 @@ Item {
             compare(kinds[0], "baseline")
             verify(kinds.indexOf("enhance") > 0 && kinds[kinds.length - 1] === "confirm", kinds.join(","))
             // Every available method is measured (audit item), the unavailable one is listed with its reason.
-            verify(opt.steps.some(s => s.config.backend === "anr"), "ANR measured")
             verify(opt.steps.some(s => s.config.backend === "xess"), "XeSS measured")
             verify(!opt.steps.some(s => s.config.backend === "amdfrc"), "AMD FRC not available here")
             verify(opt.skipped.some(x => x.label === "AMD FRC" && x.reason === "needs an AMD GPU"), "skip reason shown")
@@ -119,7 +118,7 @@ Item {
             compare(veyra.preferences.pushOptimizeRestore, "{}", "a finished run leaves nothing to restore after a crash")
             const record = JSON.parse(veyra.preferences.pushBenchmark)
             compare(record.steps.length, opt.steps.length)
-            verify(record.best.indexOf("DLSS") >= 0)
+            verify(record.best.indexOf("PushFlow") >= 0)
             compare(veyra.preferences.pushGameFps, 30)
         }
         function test_frames_must_really_be_generated() {
@@ -129,17 +128,17 @@ Item {
             const pushflow = opt.steps.find(s => s.config.backend === "pushflow" && s.config.kind === "fg-high")
             verify(!pushflow.result.ok)
             compare(pushflow.result.reason, qsTr("没有真正生成帧"))
-            compare(opt.best.config.backend, "dlss", "next best that really generated frames")
+            compare(opt.best.config.backend, "fsr4", "next best that really generated frames")
         }
         function test_undo_restores_the_settings() {
-            veyra.fgEnabled = true; veyra.fgBackendName = "dlss"; veyra.fgMultiplier = 2
+            veyra.fgEnabled = true; veyra.fgBackendName = "fsr4"; veyra.fgMultiplier = 2
             veyra.outputRateMode = 2; veyra.outputCustomFps = 60
             opt.start()
             tryCompare(opt, "phase", "done", 15000)
             compare(JSON.parse(veyra.preferences.pushBenchmark).applied, true, "kept result: the tile turns green")
             opt.undo()
             compare(JSON.parse(veyra.preferences.pushBenchmark).applied, false, "undone: the tile turns grey again")
-            compare(veyra.fgBackendName, "dlss")
+            compare(veyra.fgBackendName, "fsr4")
             compare(veyra.fgMultiplier, 2)
             compare(veyra.outputCustomFps, 60)
             compare(host.dialog, "")
@@ -175,7 +174,7 @@ Item {
             veyra.preferences = ({ pushGameFps: 30, pushOptimizeGoal: "balanced" })
             opt.start()
             tryCompare(opt, "phase", "done", 20000)
-            compare(opt.best.config.backend, "dlss", "same 120 FPS: the higher quality rank beats the faster method")
+            compare(opt.best.config.backend, "pushflow", "same 120 FPS: the higher quality rank beats the faster method")
         }
         // Crash memory: the step being tested is on disk; a method PushFPS stopped in is skipped next time.
         function test_the_running_method_is_on_disk_and_a_crashed_one_is_skipped() {
@@ -193,9 +192,9 @@ Item {
             tryVerify(() => opt.phase !== "running", 15000)
             compare(veyra.preferences.pushOptimizeRestore, "{}", "nothing to restore after a finished run")
             // As after a crash while PushFlow was being tested (the list a restart would write).
-            veyra.preferences = Object.assign({}, veyra.preferences, { pushOptimizeSkip: JSON.stringify([{ backend: "pushflow", version: "9.9.9" }, { backend: "dlss", version: "1.0.0" }]) })
+            veyra.preferences = Object.assign({}, veyra.preferences, { pushOptimizeSkip: JSON.stringify([{ backend: "pushflow", version: "9.9.9" }, { backend: "fsr4", version: "1.0.0" }]) })
             verify(opt.backends().indexOf("pushflow") < 0, "the method that crashed in this version is not tested")
-            verify(opt.backends().indexOf("dlss") >= 0, "an entry from another version no longer counts")
+            verify(opt.backends().indexOf("fsr4") >= 0, "an entry from another version no longer counts")
             verify(opt.unavailable().some(u => u.label.indexOf("PushFlow") >= 0), "and it is listed with the reason")
             opt.start()
             tryVerify(() => opt.phase !== "running", 15000)

@@ -1,7 +1,6 @@
 #include "veyra/pipeline/EnhanceGraph.h"
 #include "veyra/gfx/D3D12DeviceContext.h"
 #include "veyra/gfx/CommandSlotRing.h"
-#include "veyra/ngx/FgCompatibilitySession.h"
 #include <filesystem>
 #include <iostream>
 #include <string_view>
@@ -29,7 +28,6 @@ int wmain(int argc,wchar_t** argv) {
         const bool rejected=!graph.initialize(desc);
         SetEnvironmentVariableW(L"VEYRA_TEST_NGX_INIT_FAILURE",nullptr);
         graph.shutdown();
-        ok=rejected&&ngx::FgCompatibilitySession::processHealthy();
         std::cout<<"INIT failure-restores-session="<<ok<<'\n';
     }
     unsigned iteration=0;
@@ -61,11 +59,9 @@ int wmain(int argc,wchar_t** argv) {
         graph.shutdown();
         if(argc>1&&!initFailure&&!anr){
             SetEnvironmentVariableW(L"VEYRA_TEST_PATCH_RESTORE_FAIL",nullptr);
-            const bool rejected=!ngx::FgCompatibilitySession::processHealthy()&&!graph.initialize(desc);
             std::cout<<"ROLLBACK failure-retains-storage-and-rejects-reinit="<<rejected<<'\n';
             ok=ok&&rejected;break;
         }
-        ok=ok&&ngx::FgCompatibilitySession::processHealthy();
         std::cout<<"LIFECYCLE multiplier="<<multiplier<<" generated="<<generated<<" reset-and-shutdown="<<ok<<'\n';
     }
     graph.shutdown();ring.shutdown();ctx.shutdown();CoUninitialize();return ok?0:1;

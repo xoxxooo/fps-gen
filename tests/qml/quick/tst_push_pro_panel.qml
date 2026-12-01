@@ -181,7 +181,7 @@ Item {
             page.tab = "fg"
             const row = control(page, "list-fg-motion-row"), seg = control(page, "list-fg-motion")
             const was = veyra.fgBackendName
-            const usual = "dlss"
+            const usual = "fsr3"
             veyra.fgBackendName = usual
             tryVerify(function() { return row.visible && !row.ownMotion }, 3000)
             const hint = row.hint
@@ -194,7 +194,7 @@ Item {
                 compare(seg.current, "", own + ": nothing reads as chosen")
                 verify(row.hint.length > 0 && row.hint !== hint, own + ": it says why")
             }
-            for (const other of ["dlss", "fsr3", "fsr4", "xess", "anr"]) {
+            for (const other of ["fsr3", "fsr4", "xess"]) {
                 veyra.fgBackendName = other
                 tryVerify(function() { return !row.ownMotion && row.visible }, 3000, other)
                 verify(seg.options[0].disabled !== true && seg.options[1].disabled !== true, other)
@@ -260,10 +260,10 @@ Item {
             compare(veyra.preferences.pushCrosshairHold, true)
             tryVerify(function() { return sw.checked && row.hint !== off }, 3000)
             const on = row.hint
-            veyra.fgBackendName = "anr"
-            tryVerify(function() { return row.hint !== on && row.hint !== off }, 3000, "a method it does not work with yet is said")
-            veyra.fgBackendName = "dlss"
-            tryVerify(function() { return row.hint === on }, 3000, "DLSS frame generation is one it works with")
+            veyra.fgBackendName = "xess"
+            tryVerify(function() { return row.hint !== on && row.hint !== off }, 3000, "a method it does not work with is said")
+            veyra.fgBackendName = "fsr4"
+            tryVerify(function() { return row.hint === on }, 3000, "FSR frame generation is one it works with")
             veyra.fgBackendName = "pushflow"
             tryVerify(function() { return row.hint === on }, 3000)
             // The row says what the engine says (read once a second): the pass runs and holds a crosshair, or it

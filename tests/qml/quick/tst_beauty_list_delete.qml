@@ -33,7 +33,7 @@ Item {
         property string sourceKind: "file"
         property string outputText: ""
         property string chainError: ""
-        property string fgBackendName: "dlss"
+        property string fgBackendName: "fsr3"
         property string fgProviderText: ""
         property string nrReuseStatus: ""
         property string performanceNotice: ""

@@ -226,7 +226,7 @@ struct ChainGlobalSettings {
     bool dualSrEnabled = false;
     pipeline::SrTarget dualSrTarget = pipeline::SrTarget::Uhd4K;
     uint32_t dualSrQuality = kDefaultVideoSrQuality;
-    FrameGenerationBackend fgBackend = FrameGenerationBackend::Dlss;
+    FrameGenerationBackend fgBackend = FrameGenerationBackend::Fsr;
     uint32_t vfgQuality=1;
     FlowQuality flow = FlowQuality::Balanced;
     OpticalFlowBackend opticalFlowBackend = OpticalFlowBackend::Nvidia;

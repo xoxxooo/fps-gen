@@ -4,8 +4,6 @@
 #include "veyra/pipeline/AmdNrProvider.h"
 #include "veyra/pipeline/VfxSrBackend.h"
 #include "veyra/ngx/NvOfSession.h"
-#include "veyra/Brand.h"
-#include "veyra/ngx/AnrProvider.h"
 #include "veyra/gfx/AmfFrcBackend.h"
 #include "veyra/pushflow/PushFlowBackend.h"
 
@@ -130,11 +128,6 @@ static QVariantMap scanEffectCapabilities() {
     // PushFPS: NVIDIA Image Scaling ships as shaders next to the program (no runtime DLL).
     add("sr6", H::CrossVendor, exists(runtime::shaderDirectory() / "NisScalerSdr.dxil") && exists(runtime::shaderDirectory() / "NisScalerPq.dxil") &&
         exists(runtime::shaderDirectory() / "NisColor.dxil"), QObject::tr("需要支持 DirectX 12 的硬件显卡"));
-    // PushFPS: the usual reason ANR is unavailable is that its files are not installed yet.
-    add("anr", H::CrossVendor, brand::kAnrFrameGeneration && ngx::AnrProvider::available(nr.wstring()),
-        ngx::AnrProvider::available(nr.wstring()) ? QObject::tr("需要支持 DirectX 12 的硬件显卡")
-                                                  : QObject::tr("先在 设置 → 组件与许可 中安装 Apex 的 ANR"));
-    add("dlss", H::Nvidia, exists(nr / "nvngx_dlssg.dll"), QObject::tr("需要 NVIDIA RTX 显卡"));
     add("xess", H::CrossVendor, exists(data / "intel/experimental/libxess_fg.dll") && exists(data / "intel/experimental/libxell.dll"), QObject::tr("需要支持 DirectX 12 的硬件显卡"));
     add("fsr3", H::CrossVendor, fsrLoader && exists(fsr / "amd_fidelityfx_framegeneration_dx12.dll"), QObject::tr("需要支持 DirectX 12 的硬件显卡"));
     add("fsr4", H::Fsr4, fsrLoader && exists(fsr / "amd_fidelityfx_framegeneration_dx12.dll"), QObject::tr("需要 AMD RX 9000"));

@@ -371,10 +371,6 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             const bool on = p.value(QStringLiteral("edgeAegis")).toBool();
             if (s.fgMotionRefine != on) { s.fgMotionRefine = on; changed = true; }
         }
-        if (p.contains(QStringLiteral("dlssgPerformance"))) {
-            const bool on = p.value(QStringLiteral("dlssgPerformance")).toBool();
-            if (s.dlssgLite != on) { s.dlssgLite = on; changed = true; }
-        }
         if (p.contains(QStringLiteral("pacingRepair"))) {
             const bool on = p.value(QStringLiteral("pacingRepair")).toBool();
             if (s.pacingRepair != on) { s.pacingRepair = on; changed = true; }

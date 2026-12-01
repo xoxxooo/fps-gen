@@ -26,7 +26,7 @@ public:
     // feature search path (PathListInfo) and application data path. The
     // project identity strings come from runtime_local/config/ngx-local.json.
     // priorityDirectory, when set, is searched before runtimeDir for every
-    // feature DLL (the DLSS-G performance-mode runtime, ngx/DlssgLite.h).
+    // feature DLL chosen from the package's own runtime directory.
     bool initialize(ID3D12Device* device,
                     const std::wstring& runtimeDir,
                     const char* projectId,

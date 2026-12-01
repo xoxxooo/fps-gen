@@ -30,12 +30,6 @@
 #include "veyra/Result.h"
 #include "veyra/gfx/CommandSlotRing.h"
 #include "veyra/gfx/D3D12DeviceContext.h"
-#include "veyra/ngx/DlssFgBackend.h"
-#include "veyra/ngx/AnrProvider.h"
-#include "veyra/ngx/FgCompatibilitySession.h"
-#include "veyra/ngx/AdaMfgUnlock.h"
-#include "veyra/ngx/AmpereMfgUnlock.h"
-#include "veyra/ngx/NvapiArchSpoof.h"
 #include "veyra/gfx/FsrSrBackend.h"
 #include "veyra/gfx/FsrFgPresenter.h"
 #include "veyra/gfx/AmfFrcBackend.h"
@@ -48,7 +42,6 @@
 #include "veyra/pipeline/VfxSrBackend.h"
 #include "veyra/ngx/TrueHdrBackend.h"
 #include "veyra/ngx/NgxCoreHost.h"
-#include "veyra/ngx/DlssgLite.h"
 #include "veyra/ngx/NgxCoreCache.h"
 #include "veyra/ngx/NgxParameters.h"
 #include "veyra/ngx/NvOfSession.h"
@@ -676,8 +669,6 @@ bool EnhanceGraph::dispatchSlotPasses(ID3D12GraphicsCommandList* list,const std:
 
 bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
 {
-    fgInitResult_=0;
-    driverRequirementNotice_.clear();
     failedBackend_=engine::FailedBackend::Infrastructure;
     if(const auto error=desc.validateFixedExecutionPlan();!error.empty()){
         veyra::log::error("graph",std::format("execution plan rejected before GPU allocation: {}",error));return false;
@@ -700,10 +691,6 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if(!desc.protection.validate().empty())return false;
     if(const auto error=desc.exclusion.validate();!error.empty()){
         log::error("exclusion",error);return false;
-    }
-    if(desc.compatibilityPreflight&&!desc.compatibilityPreflight(desc,context_)){
-        failedBackend_=engine::FailedBackend::Fg;
-        veyra::log::error("graph","FG compatibility preflight failed; see fg-probe log");return false;
     }
     if(desc.fgMotionProbe){
         const auto d=desc.fgMotionProbe->GetDesc();ComPtr<ID3D12Device> device;
@@ -780,7 +767,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     nrEnabled_ = desc.enableNr && !desc.noFeatures && (!desc.noNgx || lmxxfNr_);
     fgEnabled_ = desc.enableFg && !desc.noFeatures && !desc.stillImage &&
         desc.frameGenerationBackend != engine::FrameGenerationBackend::XeSS &&
-        (!desc.noNgx || engine::fsrFrameGeneration(desc.frameGenerationBackend)||desc.frameGenerationBackend==engine::FrameGenerationBackend::Anr||
+        (!desc.noNgx || engine::fsrFrameGeneration(desc.frameGenerationBackend)||
          desc.frameGenerationBackend==engine::FrameGenerationBackend::AmdFrc||desc.frameGenerationBackend==engine::FrameGenerationBackend::PushFlow);
     nvofStandalone_ = desc.enableNvofStandalone && !desc.noFeatures;
     if(desc_.opticalFlowBackend==engine::OpticalFlowBackend::AmdFidelityFx&&desc.amdFlowHalfResolution){nvofW_=std::max(1u,nvofW_/2);nvofH_=std::max(1u,nvofH_/2);}
@@ -939,19 +926,6 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
 
 bool EnhanceGraph::createResources()
 {
-    fgDisableInit_=makeUploadBuffer(context_.device(),4);
-    if(!fgDisableInit_)return false;
-    void* initial=nullptr;if(FAILED(fgDisableInit_->Map(0,nullptr,&initial)))return false;
-    *static_cast<uint32_t*>(initial)=1;fgDisableInit_->Unmap(0,nullptr);
-    for(unsigned i=0;i<kGeneratedPoolSlots;++i){
-        D3D12_RESOURCE_DESC bd{};bd.Dimension=D3D12_RESOURCE_DIMENSION_BUFFER;bd.Width=4;bd.Height=1;bd.DepthOrArraySize=1;bd.MipLevels=1;bd.SampleDesc.Count=1;bd.Layout=D3D12_TEXTURE_LAYOUT_ROW_MAJOR;bd.Flags=D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS;
-        D3D12_HEAP_PROPERTIES hp{};hp.Type=D3D12_HEAP_TYPE_DEFAULT;
-        HRESULT hr=context_.device()->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&bd,D3D12_RESOURCE_STATE_COMMON,nullptr,IID_PPV_ARGS(&fgDisable_[i]));
-        if(FAILED(hr)){veyra::log::error("fg-status",std::format("allocate UAV hr=0x{:X}",unsigned(hr)));return false;}
-        hp.Type=D3D12_HEAP_TYPE_READBACK;bd.Flags=D3D12_RESOURCE_FLAG_NONE;
-        hr=context_.device()->CreateCommittedResource(&hp,D3D12_HEAP_FLAG_NONE,&bd,D3D12_RESOURCE_STATE_COPY_DEST,nullptr,IID_PPV_ARGS(&fgDisableReadback_[i]));
-        if(FAILED(hr)){veyra::log::error("fg-status",std::format("allocate readback hr=0x{:X}",unsigned(hr)));return false;}
-    }
     // NV12 CPU upload keeps UPLOAD-heap BUFFERS (upload-heap textures are
     // size-limited) with persistent mapping, but the GPU ingestion is now a
     // PLACED_FOOTPRINT CopyTextureRegion instead of the retired RAW-buffer
@@ -1316,8 +1290,7 @@ bool EnhanceGraph::initNvof()
     if(desc_.stillImage){mvecSource_="single-image (no temporal motion)";return true;}
     // FSR needs external flow even with NR/SR and standalone guidance off.
     // Keep the zero-motion path free of an unused optical-flow session.
-    const bool inGraphFgFlow=fgEnabled_&&desc_.fgUsesFlow()&&
-        (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss||desc_.frameGenerationBackend==engine::FrameGenerationBackend::Anr||engine::fsrFrameGeneration(desc_.frameGenerationBackend));
+    const bool inGraphFgFlow=fgEnabled_&&desc_.fgUsesFlow()&&engine::fsrFrameGeneration(desc_.frameGenerationBackend);
     // DLAA takes its motion from the same flow.
     if (desc_.noFeatures || !(nvofStandalone_ || (presentSinkFg()&&desc_.fgUsesFlow()) || inGraphFgFlow || (srEnabled_&&desc_.srUsesFlow()&&temporalSrPass(desc_)) || dlaaRequested())) {
         mvecSource_="zero motion (no external flow consumer)";
@@ -1373,155 +1346,6 @@ bool EnhanceGraph::fsrSrEnabled() const
     if(!finalFsr&&!firstFsr)return false;
     return (!finalFsr||(fsrSrBackend_!=nullptr&&fsrSrBackend_->created()))&&
            (!firstFsr||(firstFsrSrBackend_!=nullptr&&firstFsrSrBackend_->created()));
-}
-
-void EnhanceGraph::applyAdaMfgUnlock()
-{
-    const auto& adapter = context_.adapter();
-    // Hard architecture gate: 50 series keeps its native multi-frame path and is
-    // never patched, and no other architecture is in scope either.
-    // VEYRA_TEST_FORCE_ADA_UNLOCK runs the same patch on a non-Ada host so the
-    // edit itself can be checked without 40-series hardware; never a product path.
-    wchar_t forced[2]{};
-    const bool forceOnAnyAdapter=GetEnvironmentVariableW(L"VEYRA_TEST_FORCE_ADA_UNLOCK",forced,2)>0;
-    if (!forceOnAnyAdapter&&!ngx::AdaMfgUnlock::adapterIsAda(adapter.vendorId, adapter.deviceId)) {
-        return;
-    }
-    wchar_t disabled[2]{};
-    if (GetEnvironmentVariableW(L"VEYRA_DISABLE_ADA_MFG_UNLOCK", disabled, 2) > 0) {
-        veyra::log::warn("ada-mfg", "multi-frame unlock disabled by VEYRA_DISABLE_ADA_MFG_UNLOCK");
-        return;
-    }
-    const auto modulePath = std::filesystem::path(desc_.runtimeAbsPath) / L"nvngx_dlssg.dll";
-HMODULE module = fgCompatibility_ ? fgCompatibility_->provider() : nullptr;
-    if (module == nullptr) {
-        veyra::log::warn("ada-mfg", std::format("DLSS-G runtime could not be opened for the unlock (path={} win32={})",
-                                                modulePath.string(), GetLastError()));
-        return;
-    }
-    const auto scan = ngx::AdaMfgUnlock::scan(module);
-    if (!scan.moduleValid || scan.archGateSites < ngx::AdaMfgUnlock::kMinArchGateSites ||
-        scan.archGateSites > ngx::AdaMfgUnlock::kMaxArchGateSites ||
-        scan.mfgGateSites != ngx::AdaMfgUnlock::kExpectedMfgGateSites || !scan.mfgGateValid ||
-        scan.descriptorSlots == 0 ||
-        scan.ptxBytes != ngx::AdaMfgUnlock::kExpectedPtxBytes ||
-        scan.midpointCount != ngx::AdaMfgUnlock::kExpectedMidpoints || !scan.joinLabelUnique) {
-        veyra::log::warn("ada-mfg", std::format("unlock refused: runtime build does not match the audited structure ({})",
-                                                scan.detail));
-        return;
-    }
-    const auto state = ngx::AdaMfgUnlock::apply(module, true);
-    veyra::log::info("ada-mfg", std::format("adapter deviceId=0x{:04X} unlock applied={} gates={} mfgGate={} descriptors={} kernel={} ({})",
-                                            adapter.deviceId, state.applied ? 1 : 0, state.archGateSites,
-                                            state.mfgGatePatched ? 1 : 0, state.descriptorSlots,
-                                            state.kernelPatched ? 1 : 0,
-                                            std::string(state.detail.begin(), state.detail.end())));
-}
-
-// Must run before the NGX core initializes the DLSS-G provider: the provider
-// resolves NvAPI_GPU_GetArchInfo once during its own initialization and caches
-// the resulting architecture decision, so installing the spoof afterwards has
-// no effect (measured 2026-09-17 on the local 5070: the cached entry was
-// already populated and the capability verdict stayed unchanged).
-void EnhanceGraph::prepareAmpereFgSpoof()
-{
-    if (!fgEnabled_ || desc_.frameGenerationBackend != engine::FrameGenerationBackend::Dlss) {
-        return;
-    }
-    wchar_t disabled[2]{};
-    if (GetEnvironmentVariableW(L"VEYRA_DISABLE_AMPERE_MFG_UNLOCK", disabled, 2) > 0) {
-        return;
-    }
-    const auto& adapter = context_.adapter();
-    wchar_t forced[2]{};
-    const bool forceOnAnyAdapter = GetEnvironmentVariableW(L"VEYRA_TEST_FORCE_AMPERE_UNLOCK", forced, 2) > 0;
-    if (!forceOnAnyAdapter && !ngx::AmpereMfgUnlock::adapterIsAmpere(adapter.vendorId, adapter.deviceId)) {
-        return;
-    }
-
-    const auto modulePath = std::filesystem::path(desc_.runtimeAbsPath) / L"nvngx_dlssg.dll";
-HMODULE module = fgCompatibility_ ? fgCompatibility_->provider() : nullptr;
-    if (module == nullptr) {
-        veyra::log::warn("ampere-mfg", std::format("DLSS-G runtime could not be preloaded for the architecture spoof (path={} win32={})",
-                                                   modulePath.string(), GetLastError()));
-        return;
-    }
-    // Preserve real architecture for DL4RT's hardware-specific network choice.
-    // Upstream changes capability policy independently of the NVAPI query.
-    // Architecture substitution remains available only for diagnostic tests.
-    uint32_t spoofArchitecture = 0;
-    {
-        wchar_t overrideText[16]{};
-        if (GetEnvironmentVariableW(L"VEYRA_TEST_NVAPI_SPOOF_ARCH", overrideText, 16) > 0) {
-            spoofArchitecture = static_cast<uint32_t>(std::wcstoul(overrideText, nullptr, 0));
-        }
-    }
-    if (spoofArchitecture == 0) {
-        veyra::log::info("ampere-mfg", "preserving real NVAPI architecture; applying scoped compatibility policy only");
-        return;
-    }
-    ampereSpoofed_ = ngx::NvapiArchSpoof::install(module, spoofArchitecture);
-    if (!ampereSpoofed_) {
-        const auto state = ngx::NvapiArchSpoof::snapshot();
-        veyra::log::warn("ampere-mfg", std::format("NVAPI architecture spoof unavailable ({}); the arch-gate retarget will be used instead",
-                                                   std::string(state.detail.begin(), state.detail.end())));
-    }
-}
-
-void EnhanceGraph::applyAmpereMfgUnlock()
-{
-    const auto& adapter = context_.adapter();
-    // Hard architecture gate: only RTX 30 (Ampere GA10x) takes this path. Ada
-    // keeps its own unlock and Blackwell keeps its native multi-frame path.
-    // VEYRA_TEST_FORCE_AMPERE_UNLOCK exists so the patch itself can be checked
-    // on a non-Ampere host; it is not enabled in a product session.
-    wchar_t forced[2]{};
-    const bool forceOnAnyAdapter=GetEnvironmentVariableW(L"VEYRA_TEST_FORCE_AMPERE_UNLOCK",forced,2)>0;
-    if (!forceOnAnyAdapter&&!ngx::AmpereMfgUnlock::adapterIsAmpere(adapter.vendorId, adapter.deviceId)) {
-        return;
-    }
-    wchar_t disabled[2]{};
-    if (GetEnvironmentVariableW(L"VEYRA_DISABLE_AMPERE_MFG_UNLOCK", disabled, 2) > 0) {
-        veyra::log::warn("ampere-mfg", "RTX 30 sm_86 unlock disabled by VEYRA_DISABLE_AMPERE_MFG_UNLOCK");
-        return;
-    }
-    const auto modulePath = std::filesystem::path(desc_.runtimeAbsPath) / L"nvngx_dlssg.dll";
-HMODULE module = fgCompatibility_ ? fgCompatibility_->provider() : nullptr;
-    if (module == nullptr) {
-        veyra::log::warn("ampere-mfg", std::format("DLSS-G runtime could not be opened for the RTX 30 unlock (path={} win32={})",
-                                                   modulePath.string(), GetLastError()));
-        return;
-    }
-    const auto scan = ngx::AmpereMfgUnlock::scan(module);
-    if (!scan.moduleValid || !scan.identityMatched ||
-        scan.slotRuns != ngx::AmpereMfgUnlock::kExpectedSlotRuns ||
-        scan.slotPointers != ngx::AmpereMfgUnlock::kExpectedSlotRuns *
-                                 ngx::AmpereMfgUnlock::kExpectedSlotsPerRun ||
-        scan.programFatbins != ngx::AmpereMfgUnlock::kExpectedProgramFatbins ||
-        scan.networkFatbins != ngx::AmpereMfgUnlock::kExpectedRdataNetworkFatbins ||
-        scan.auxFatbins != ngx::AmpereMfgUnlock::kExpectedAuxFatbins ||
-        scan.leaSites != ngx::AmpereMfgUnlock::kExpectedLeaSites ||
-        scan.archGateSites < ngx::AmpereMfgUnlock::kMinArchGateSites ||
-        scan.archGateSites > ngx::AmpereMfgUnlock::kMaxArchGateSites ||
-        !scan.temporalSlotUnique) {
-        veyra::log::warn("ampere-mfg", std::format("unlock refused: runtime build does not match the audited structure ({})",
-                                                   scan.detail));
-        return;
-    }
-    // The spoof was installed before the provider was initialized (see
-    // prepareAmpereFgSpoof). When it is active the provider's own 0x1b0 compare
-    // must stay byte-identical so the reported architecture matches it; only
-    // the kernel rewrite runs here. Without the spoof the old retarget is kept.
-    const auto spoofState = ngx::NvapiArchSpoof::snapshot();
-    const bool spoofed = ampereSpoofed_ && spoofState.installed;
-    const auto state = ngx::AmpereMfgUnlock::apply(module, !spoofed, adapter.luid);
-    veyra::log::info("ampere-mfg", std::format("adapter deviceId=0x{:04X} unlock applied={} spoofed={} reportedArch=0x{:X} runs={} slots={} inventoryFatbins={} inventoryLea={} gates={} ({})",
-                                               adapter.deviceId, state.applied ? 1 : 0,
-                                               spoofed ? 1 : 0, spoofState.reportedArchitecture, state.slotRuns,
-                                               state.slotPointers,
-                                               state.programFatbins + state.networkFatbins + state.auxFatbins,
-                                               state.leaSites, state.archGateSites,
-                                               std::string(state.detail.begin(), state.detail.end())));
 }
 
 bool EnhanceGraph::initFsrSr()
@@ -1691,7 +1515,6 @@ bool EnhanceGraph::initPushFlow()
     const auto encoding=linear?(desc_.hdrOutput?pushflow::Encoding::ScRgbHdr:pushflow::Encoding::LinearSdr):pushflow::Encoding::Encoded;
     pushFlow_=std::make_unique<pushflow::PushFlowBackend>();
     if(!pushFlow_->initialize(context_.device(),ring_.queue(),desc_.runtimeAbsPath,workW_,workH_,format,encoding,desc_.vfgQuality,desc_.pushFlowMotion,desc_.pushFlowEncoderCache,desc_.pushFlowGuard,desc_.pushFlowPredict)){pushFlow_.reset();return false;}
-    fgCapsAvailable_=true;fgMultiFrameMax_=3;
     failedBackend_=engine::FailedBackend::None;
     return true;
 }
@@ -1704,55 +1527,33 @@ bool EnhanceGraph::initAmfFrc()
     const bool lowPower=context_.adapter().dedicatedVideoMemoryBytes<(uint64_t(2)<<30);
     amfFrc_=std::make_unique<gfx::AmfFrcBackend>();
     if(!amfFrc_->initialize(context_.device(),ring_.queue(),workW_,workH_,outputFormat(),lowPower))return false;
-    fgCapsAvailable_=true;fgMultiFrameMax_=1;
     failedBackend_=engine::FailedBackend::None;
     return true;
 }
 
 bool EnhanceGraph::initNgxFeatures()
 {
-    const bool anr=fgEnabled_&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Anr;
-    if(anr){
-        failedBackend_=engine::FailedBackend::Fg;
-        fgBackend_=std::make_unique<ngx::DlssFgBackend>();unsigned maximum=0;
-        if(!fgBackend_->openAnr(context_.device(),desc_.runtimeAbsPath,maximum))return false;
-        fgCapsAvailable_=true;fgMultiFrameMax_=int(maximum);
-        if(desc_.fgMultiplier<2||desc_.fgMultiplier>maximum+1){log::error("anr","requested multiplier exceeds actual provider capability");return false;}
-    }
     Status st = Status::Ok;
     failedBackend_=engine::FailedBackend::NgxCore;
-    // DLSS-G performance mode: its runtime directory is searched before the
-    // default one, so the NGX core (and its cache key) depends on it.
-    dlssgLiteState_=0;dlssgDirectory_.clear();
-    if(desc_.enableFg&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss&&desc_.dlssgLite){
-        if(ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId))dlssgLiteState_=3;
-        else if(!ngx::dlssgLiteRuntimePresent(desc_.runtimeAbsPath))dlssgLiteState_=2;
-        else{dlssgLiteState_=1;dlssgDirectory_=std::filesystem::absolute(ngx::dlssgLiteDirectory(desc_.runtimeAbsPath)).lexically_normal().wstring();}
-        veyra::log::info("dlssg-lite",std::format("requested=1 state={} ({}) directory={}",dlssgLiteState_,
-            dlssgLiteState_==1?"active":dlssgLiteState_==2?"runtime missing":"GPU keeps the default runtime",
-            utf8Of(dlssgDirectory_)));
-    }
     if(coreCache_){
         ngx::NgxCoreCache::Key key;
-        key.device=context_.device();key.dlssgDirectory=dlssgDirectory_;
+        key.device=context_.device();
         key.runtimeDirectory=std::filesystem::absolute(desc_.runtimeAbsPath).lexically_normal().wstring();
         key.nrRuntime=int(engine::currentNrRuntime(desc_.nrRuntime));
         key.frameGeneration=desc_.enableFg;
         key.fgBackend=int(desc_.frameGenerationBackend);key.fgMultiplier=desc_.fgMultiplier;
-        // Patched driver/provider state currently belongs to the graph. Keep
-        // its complete init/shutdown contract even when FG is temporarily off.
-        const bool enabled=!ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)&&
-            !GetEnvironmentVariableW(L"VEYRA_TEST_DISABLE_NGX_CORE_REUSE",nullptr,0);
+        const bool enabled=!GetEnvironmentVariableW(L"VEYRA_TEST_DISABLE_NGX_CORE_REUSE",nullptr,0);
         if(!coreCache_->prepare(std::move(key),enabled))return false;
     }
     if(desc_.convertVideoHdr()&&(desc_.noNgx||desc_.noFeatures)){failedBackend_=engine::FailedBackend::VideoHdr;return false;}
-    if ((desc_.noNgx && !lmxxfNr_ && !anr) || desc_.noFeatures || (!nrEnabled_&&!srEnabled_&&!fgEnabled_&&!desc_.convertVideoHdr()&&!dlaaRequested())) {
+    if ((desc_.noNgx && !lmxxfNr_) || desc_.noFeatures || (!nrEnabled_&&!srEnabled_&&!fgEnabled_&&!desc_.convertVideoHdr()&&!dlaaRequested())) {
         veyra::log::info("graph", "NGX core/features skipped by disabled-feature configuration");
         return true;
     }
     // FSR upscaling is a FidelityFX effect: a session whose only feature is
-    // FSR SR must not require (or fail on) the NGX core.
-    const bool needNgxCore = (nrEnabled_ && !lmxxfNr_) || (fgEnabled_ && !fsrEnabled() && !anr && !amfFrc_ && !pushFlow_) || desc_.convertVideoHdr() ||
+    // FSR SR must not require (or fail on) the NGX core. No frame generation
+    // path needs it any more: every remaining provider runs its own runtime.
+    const bool needNgxCore = (nrEnabled_ && !lmxxfNr_) || desc_.convertVideoHdr() ||
         (srEnabled_ && (desc_.finalSrQuality()==0 || desc_.firstSrRuns(0) || ngxVideoSrPass(desc_))) || dlaaRequested();
     if (!needNgxCore) {
         veyra::log::info("graph", "NGX core skipped: lmxxf NR / AMD FSR stages use their own runtimes");
@@ -1780,94 +1581,15 @@ bool EnhanceGraph::initNgxFeatures()
         return false;
     }
 
-    // Publish the programs before Init: the provider can register/cache CUDA
-    // programs and capabilities during Init, before GetCapabilityParameters.
-    if(!ngx::FgCompatibilitySession::processHealthy()){
-        failedBackend_=engine::FailedBackend::NgxCore;
-        log::error("graph","compatibility rollback was not verified; restart required before NGX initialization");
-        return false;
-    }
-    if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss &&
-        ngx::FgCompatibilitySession::requested(context_.adapter().vendorId,context_.adapter().deviceId)) {
-        failedBackend_=engine::FailedBackend::Fg;
-        fgCompatibility_=std::make_unique<ngx::FgCompatibilitySession>();
-        if(!fgCompatibility_->open(context_.device(),context_.adapter().vendorId,context_.adapter().deviceId,desc_.runtimeAbsPath))return false;
-        // The 310.9.1 provider was patched by DlssgTransfusion inside open();
-        // the audited-310.7 unlocks only apply to the 310.7 provider.
-        if(!fgCompatibility_->transfusionProfile()){
-        prepareAmpereFgSpoof();
-        applyAdaMfgUnlock();
-        applyAmpereMfgUnlock();
-        }
-        if(!fgCompatibility_->prepareDriver(desc_.runtimeAbsPath,projectId.c_str(),engineVersion.c_str()))return false;
-        std::array<ID3D12Resource*,2> real={videoFrame_[0].Get(),videoFrame_[1].Get()};
-        std::array<ID3D12Resource*,10> generated{};
-        for(size_t i=0;i<generated.size();++i)generated[i]=genFrame_[i].Get();
-        if(!fgCompatibility_->bindResources(real,generated))return false;
-    }
-
     failedBackend_=engine::FailedBackend::NgxCore;
     coreHost_ = coreCache_?coreCache_->borrow():nullptr;
     Status st = Status::Ok;
     if(!coreHost_){
     coreHost_ = std::make_shared<ngx::NgxCoreHost>();
-    if(fgCompatibility_&&!fgCompatibility_->beginInitialization())return false;
-    const bool initialized=coreHost_->initialize(context_.device(), desc_.runtimeAbsPath.c_str(),
-            projectId.c_str(), engineVersion.c_str(), st, dlssgDirectory_);
-    const bool initRestored=!fgCompatibility_||fgCompatibility_->endInitialization(initialized);
-    if (!initialized || !initRestored) {
+    if(!coreHost_->initialize(context_.device(), desc_.runtimeAbsPath.c_str(),
+            projectId.c_str(), engineVersion.c_str(), st)) {
         return false;
     }
-    }
-
-    if(!anr&&!amfFrc_&&!pushFlow_){fgCapsAvailable_ = false;fgMultiFrameMax_ = 0;}
-    if (fgEnabled_ && desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss) {
-    failedBackend_=engine::FailedBackend::Fg;
-    fgBackend_ = std::make_unique<ngx::DlssFgBackend>();
-    fgBackend_->setCompatibility(fgCompatibility_.get());
-    ngx::DlssFgBackend::Capability fgCaps{};
-    const bool fgAvailable = fgBackend_->queryCapability(*coreHost_, fgCaps, st);
-    fgInitResult_=uint64_t(fgCaps.featureInitResult);
-    driverRequirementNotice_.clear();
-    if(fgCaps.needsUpdatedDriver&&fgCaps.minDriverVersionMajor>0)
-        driverRequirementNotice_=std::format(L"当前 DLSS 补帧运行库要求至少 {}.{:02} 驱动（NGX 能力查询）",fgCaps.minDriverVersionMajor,fgCaps.minDriverVersionMinor);
-    if (!fgAvailable) {
-        veyra::log::error("graph", "FG capability startup failed; see native results and compatibility stage above");
-        return false;
-    }
-        // Publish the capability before validating the request so a rejected
-        // multiplier still teaches the caller what this GPU supports.
-        fgCapsAvailable_ = fgCaps.available;
-        fgMultiFrameMax_ = fgCaps.multiFrameCountMax;
-        if (ngx::AdaMfgUnlock::applied() && fgMultiFrameMax_ <= 1) {
-            veyra::log::warn("ada-mfg", std::format("provider patch installed, but startup maximum remains {}; inspect provider generation and capability query", fgMultiFrameMax_));
-        }
-        // Test-only capability override: lets the Ada (40-series) ceiling and the
-        // capability-driven UI/recovery paths be exercised on a 50-series host
-        // without touching the runtime. Never set by the product UI.
-        {
-            wchar_t overrideText[16]{};
-            if(GetEnvironmentVariableW(L"VEYRA_TEST_FG_MULTIFRAME_MAX",overrideText,16)>0){
-                const int forced=_wtoi(overrideText);
-                if(forced>=0&&forced<=5){
-                    fgMultiFrameMax_=forced;fgCaps.multiFrameCountMax=uint32_t(forced);
-                    veyra::log::warn("capability",std::format("test-only FG MultiFrameCountMax override={}",forced));
-                }
-            }
-        }
-        veyra::log::info("graph", std::format("FG capability available={} multiFrameMax={}",
-            fgCaps.available, fgCaps.multiFrameCountMax));
-        // Test-only research path for the Ada (40-series) MFG unlock: with
-        // VEYRA_TEST_FG_FORCE_MULTIPLIER=1 the reported capability no longer
-        // rejects the request, so a 40-series host can show whether the runtime
-        // generates real frames (or repeats/black) when the gate is bypassed at
-        // the caller. Never reachable from the product UI.
-        const bool forceAboveCapability=GetEnvironmentVariableW(L"VEYRA_TEST_FG_FORCE_MULTIPLIER",nullptr,0)>0;
-        const bool aboveCapability=desc_.enableFg&&fgCaps.multiFrameCountMax<desc_.fgMultiplier-1;
-        if(aboveCapability&&forceAboveCapability){
-            veyra::log::warn("capability",std::format("test-only FG multiplier forced above capability request={} maxGeneratedFrames={}",desc_.fgMultiplier,fgCaps.multiFrameCountMax));
-        }
-        if(desc_.enableFg&&(desc_.fgMultiplier<2||desc_.fgMultiplier>6||(aboveCapability&&!forceAboveCapability))){veyra::log::error("graph",std::format("requested MFG multiplier unsupported request={} maxGeneratedFrames={}",desc_.fgMultiplier,fgCaps.multiFrameCountMax));return false;}
     }
 
     if(nrEnabled_ && !lmxxfNr_){
@@ -2069,65 +1791,6 @@ bool EnhanceGraph::initNgxFeatures()
     // FG create + warm-up evaluate BEFORE descriptor views (the runtime
     // allocates internals at the first evaluate and would fail after views
     // exist on this system).
-    if (fgEnabled_ && (desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss||anr)) {
-        ngx::DlssFgBackend::CreateDesc fd{};
-        fd.width = workW_; fd.height = workH_;
-        fd.renderWidth = workW_; fd.renderHeight = workH_;
-        fd.backbufferFormat = outputFormat();
-        fd.lite = dlssgLiteState_==1;
-        ID3D12GraphicsCommandList* list = ring_.acquire(0, st);
-        if (list == nullptr) { failedBackend_=engine::FailedBackend::Infrastructure; return false; }
-        failedBackend_=engine::FailedBackend::Fg;
-        if (!fgBackend_->create(list, ngxParams_, fd, st) || !fgBackend_->created()) {
-            veyra::log::error("graph", std::format("FG create failed 0x{:X}", fgBackend_->createResult()));
-            return false;
-        }
-        failedBackend_=engine::FailedBackend::Infrastructure;
-        if(!ring_.submitAndSignal(0)||!ring_.waitIdle())return false;
-
-        ID3D12GraphicsCommandList* wlist = ring_.acquire(0, st);
-        if (wlist == nullptr) return false;
-        D3D12_RESOURCE_BARRIER b[4]{};
-        for (int i = 0; i < 4; ++i) {
-            b[i].Transition.StateBefore = D3D12_RESOURCE_STATE_COMMON;
-            b[i].Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
-        }
-        b[0].Transition.pResource = videoFrame_[0].Get();
-        b[0].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        b[1].Transition.pResource = nrZeroMotion_.Get();
-        b[1].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        b[2].Transition.pResource = depthTex_.Get();
-        b[2].Transition.StateAfter = D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
-        b[3].Transition.pResource = genFrame_[0].Get();
-        b[3].Transition.StateAfter = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-        wlist->ResourceBarrier(4, b);
-        ngx::DlssFgBackend::EvalDesc fe{};
-        fe.backbuffer = videoFrame_[0].Get();
-        fe.depth = depthTex_.Get();
-        fe.mvecs = nrZeroMotion_.Get();
-        fe.outputInterpolated = genFrame_[0].Get();
-        fe.reset = true;fe.hdr=hdr10Output();
-        fe.multiFrameCount=desc_.enableFg?desc_.fgMultiplier-1:1;fe.multiFrameIndex=1;
-        fe.frameId = 0; // warm-up has its own identity; product IDs start at 1
-        fe.mvecScaleX = 1.0f;
-        fe.mvecScaleY = 1.0f;
-        bool warmOk = true;
-        for(uint32_t sub=1;sub<=fe.multiFrameCount;++sub){
-            fe.multiFrameIndex=sub;
-            if (!fgBackend_->evaluate(wlist,ngxParams_,fe,st)) { warmOk=false; break; }
-            D3D12_RESOURCE_BARRIER u{};u.Type=D3D12_RESOURCE_BARRIER_TYPE_UAV;u.UAV.pResource=fe.outputInterpolated;wlist->ResourceBarrier(1,&u);
-        }
-        if(!warmOk){failedBackend_=engine::FailedBackend::Fg;return false;}
-        for (int i = 0; i < 4; ++i) b[i].Transition.StateBefore = b[i].Transition.StateAfter;
-        b[0].Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
-        b[1].Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
-        b[2].Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
-        b[3].Transition.StateAfter = D3D12_RESOURCE_STATE_COMMON;
-        wlist->ResourceBarrier(4, b);
-        if (!ring_.submitAndSignal(0) || !ring_.waitIdle()) return false;
-        veyra::log::info("graph", std::format("FG warm-up evaluate done ok={} result=0x{:X}",
-            warmOk ? 1 : 0, fgBackend_->createResult()));
-    }
     return true;
 }
 
@@ -4571,26 +4234,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         if(!desc_.fgMotionProbe)tracker_.transition(flist,motion,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         tracker_.transition(flist,depthTex_.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         tracker_.transition(flist,genFrame_[generatedSlot].Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        if(!fsrFgBackend_){
-        // One status resource for the whole input-frame pair, just like the
-        // unchanged input parameters. Later MFG calls may retain its value.
-        if(sub==1){
-            tracker_.transition(flist,fgDisable_[parity].Get(),D3D12_RESOURCE_STATE_COPY_DEST);
-            flist->CopyBufferRegion(fgDisable_[parity].Get(),0,fgDisableInit_.Get(),0,4);
-        }
-        tracker_.transition(flist,fgDisable_[parity].Get(),D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        }
-        ngx::DlssFgBackend::EvalDesc fe{};
-        fe.hdr=hdr10Output();fe.backbuffer=colour; fe.depth=depthTex_.Get(); fe.mvecs=motion;
-        fe.outputInterpolated=genFrame_[generatedSlot].Get(); fe.reset=resetFg;
-        fe.outputDisableInterpolation=fgDisable_[parity].Get();
-        fe.multiFrameCount=fgCalls;fe.multiFrameIndex=sub;
-        fe.frameId=realFrameIndex_+1;
-        // ANR consumes current->previous pixel motion directly. NVIDIA DLSSG
-        // consumes normalized reverse motion. Verified against exact translated
-        // image truth; keep this conversion at the consumer, not in shared flow.
-        fe.mvecScaleX=(haveFlow||desc_.fgMotionProbe)&&desc_.frameGenerationBackend!=engine::FrameGenerationBackend::Anr?-1.0f/static_cast<float>(workW_):1.0f;
-        fe.mvecScaleY=(haveFlow||desc_.fgMotionProbe)&&desc_.frameGenerationBackend!=engine::FrameGenerationBackend::Anr?-1.0f/static_cast<float>(workH_):1.0f;
         if(sub==1)gpuTimer_.mark(flist,GpuStage::FgBatch);
         const auto timingStage=static_cast<GpuStage>(unsigned(GpuStage::Fg1)+sub-1);gpuTimer_.mark(flist,timingStage);
         cpuTrace.mark("fgPrepare");
@@ -4607,26 +4250,17 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
                     genFrame_[generatedSlot].Get(),resetFg,interval)){
                 failedBackend_=engine::FailedBackend::Fg;return false;
             }
-        }else if(!fgBackend_->evaluate(flist,ngxParams_,fe,st)){failedBackend_=engine::FailedBackend::Fg;return false;}
-        if(desc_.exclusion.enabled&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Anr){
-            // ANR's Vulkan bridge fulfills the recorded evaluation when this
-            // list is submitted. Post-generation composition in the same list
-            // runs before that output exists and is then overwritten. Submit
-            // the producer before recording its consumer; queue ordering owns
-            // the dependency, with no CPU wait or additional source frame.
-            if(!submitGraph(slot))return false;
-            flist=ring_.acquireNext(slot,st);if(!flist)return false;
+        }else{
+            // fgCreated() only reports the providers handled above: reaching
+            // this point would declare a generated frame nobody made.
+            veyra::log::error("graph", "frame generation asked for a frame no provider can make");
+            failedBackend_=engine::FailedBackend::Fg;return false;
         }
         cpuTrace.mark("fgEvaluate");
         if(previewCheckpoint&&!reset)previewCheckpoint();
         ++out.fgEvaluated;
         gpuTimer_.mark(flist,timingStage,true);if(sub==fgCalls)gpuTimer_.mark(flist,GpuStage::FgBatch,true);
         tracker_.uavBarrier(flist,genFrame_[generatedSlot].Get());
-        if(!fsrFgBackend_){
-        tracker_.uavBarrier(flist,fgDisable_[parity].Get());
-        tracker_.transition(flist,fgDisable_[parity].Get(),D3D12_RESOURCE_STATE_COPY_SOURCE);
-        flist->CopyBufferRegion(fgDisableReadback_[generatedSlot].Get(),0,fgDisable_[parity].Get(),0,4);
-        }
         // PushFPS Crosshair Hold: the overlay back over what the method made (never a reset pair; there is no pass
         // for ANR, whose output only exists once this list is submitted).
         if(!resetFg)composeOverlay(flist,generatedSlot,parity,float(sub)/float(outputMultiplier));
@@ -4693,15 +4327,11 @@ bool EnhanceGraph::resolveFrame(FrameOutputs& out,uint32_t index)
         frame.validity=GenerationValidity::Valid;++metrics_.fgGeneratedFrames;
         return true;
     }
-    // Readback heaps may stay mapped; the 4-byte status is read directly.
-    auto& mapped=fgDisableMapped_[frame.lease->slot];
-    if(!mapped){D3D12_RANGE range{0,4};void* data=nullptr;const HRESULT hr=fgDisableReadback_[frame.lease->slot]->Map(0,&range,&data);
-        if(FAILED(hr)){frame.validity=GenerationValidity::Failed;veyra::log::error("fg-status",std::format("Map hr=0x{:X}",unsigned(hr)));return true;}mapped=static_cast<const volatile uint8_t*>(data);}
-    const bool disabled=*mapped!=0;
-    metrics_.fgProviderDisabled+=disabled;
-    frame.validity=disabled?GenerationValidity::Disabled:GenerationValidity::Valid;
-    if(disabled)++metrics_.fgDisabledFrames;else ++metrics_.fgGeneratedFrames;
-    if(veyra::log::verboseFrameLogs())veyra::log::info("fg-status",std::format("batch={} frame={} epoch={} revision={} subframe={} fence={} providerDisabled={} valid={}",out.batch.batchId,out.realFrameIndex,out.batch.identity.epoch,out.batch.identity.settingsRevision,frame.subframe,frame.lease->readyFence,disabled,!disabled));
+    // Every remaining provider either generates the frame or fails the pair:
+    // there is no per-frame "disabled by the provider" status to read back any
+    // more (that was NVIDIA DLSS's disable-interpolation output).
+    frame.validity=GenerationValidity::Valid;
+    ++metrics_.fgGeneratedFrames;
     return true;
 }
 
@@ -4723,7 +4353,7 @@ uint64_t EnhanceGraph::failedNgxResult() const {
     switch(failedBackend_) {
     case engine::FailedBackend::Nr:return nrResult_;
     case engine::FailedBackend::Sr:return srBackend_?srBackend_->createResult():0;
-    case engine::FailedBackend::Fg:return fgBackend_&&fgBackend_->createResult()?fgBackend_->createResult():fgInitResult_;
+    case engine::FailedBackend::Fg:return 0; // every remaining provider reports through its own status
     default:return 0;
     }
 }
@@ -4767,9 +4397,6 @@ bool EnhanceGraph::applySettings(const engine::EnhancementSettings& s){
     // The FG motion refinement (XeSS present sink, graph DLSS/FSR/ANR) owns textures,
     // passes and NVOF's direction.
     if((presentSinkFg()||desc_.enableFg)&&desc_.fgUsesFlow()&&s.fgMotionRefine!=desc_.fgMotionRefine)return false;
-    // The DLSS-G performance mode selects the runtime and a create-time parameter.
-    if(desc_.enableFg&&desc_.frameGenerationBackend==engine::FrameGenerationBackend::Dlss&&s.dlssgLite!=desc_.dlssgLite)return false;
-    // DLSS allocates multiplier-specific feature/output resources.
     // XeSS has a fixed 2X proxy swapchain contract. Settings callers must
     // rebuild instead of accepting a change that cannot take effect in place.
     if((desc_.enableNr&&s.nrRuntime!=desc_.nrRuntime)||
@@ -4777,8 +4404,7 @@ bool EnhanceGraph::applySettings(const engine::EnhancementSettings& s){
         (desc_.frameGenerationBackend==engine::FrameGenerationBackend::PushFlow&&s.vfgQuality!=desc_.vfgQuality)))||
        (desc_.enableSr&&(s.videoSrQuality!=desc_.videoSrQuality||
          ((desc_.videoSrQuality==0||(desc_.dualSr&&desc_.dualSrQuality==0))&&s.dlssSrModel!=desc_.dlssSrModel)))||
-       (dlaaRequested()&&s.dlssSrModel!=desc_.dlssSrModel)||
-       (s.multiplier>1&&s.frameGenerationBackend==engine::FrameGenerationBackend::Dlss&&(!fgCapsAvailable_||s.multiplier-1>uint32_t(fgMultiFrameMax_))))return false;
+       (dlaaRequested()&&s.dlssSrModel!=desc_.dlssSrModel))return false;
     // The colour master switch changes the graph shape (tables + shader branch)
     // and must rebuild; every other colour field is a live uniform update.
     if(s.color.enabled!=desc_.color.enabled)return false;
@@ -4924,7 +4550,7 @@ bool EnhanceGraph::fgCreated() const
     // PushFlow too: at f306f570 it was missing here, so fgCandidates stayed 0 and a live PushFlow session
     // presented no generated frame (PS Remote Play window, RTX 4090, 2026-11-18; the GPU tests drive
     // PushFlowBackend directly, not through the graph).
-    return fsrActive() || amfFrcActive() || pushFlowActive() || (fgBackend_ && fgBackend_->created());
+    return fsrActive() || amfFrcActive() || pushFlowActive();
 }
 
 uint64_t EnhanceGraph::lastNvofSignal() const
@@ -5001,7 +4627,6 @@ void EnhanceGraph::shutdown()
     fsrFgBackend_.reset();
     amfFrc_.reset();
     pushFlow_.reset();
-    if (fgBackend_) featuresReleased=fgBackend_->release()&&featuresReleased;
     if(firstVideoSrBackend_){featuresReleased=firstVideoSrBackend_->release()&&featuresReleased;firstVideoSrBackend_.reset();}
     if(videoSrBackend_){featuresReleased=videoSrBackend_->release()&&featuresReleased;videoSrBackend_.reset();}
     vfxSrBackend_.reset();firstVfxSrBackend_.reset();
@@ -5082,11 +4707,6 @@ void EnhanceGraph::shutdown()
         // clean core in this device session; do not carry it through recovery.
         (void)coreCache_->close("graph-failed-before-core-borrow");
     }
-    // Restore the DLSS-G runtime image only after the NGX core released the
-    // feature (the unlock is process memory only; the file on disk is untouched).
-    fgCompatibility_.reset();
-    ampereSpoofed_=false;
-
     // Staged explicit release (scope-end destructors then have nothing left).
     decPass_ = ComputePass{};
     amdHdrEncodePass_ = {};amdHdrRestorePass_ = {};
@@ -5164,7 +4784,6 @@ void EnhanceGraph::shutdown()
     upLuma_[1].Reset();
     nvofOutFence_.Reset();
     nvof_.reset();
-    fgBackend_.reset();
     srBackend_.reset();
     nrAdapter_.reset();
     coreHost_.reset();

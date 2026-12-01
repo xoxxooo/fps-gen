@@ -2095,7 +2095,7 @@ VPage {
                                 label: qsTr("准星保持")
                                 visible: !veyra.presentationOwned
                                 readonly property bool on: veyra.preferences.pushCrosshairHold === true
-                                readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+                                readonly property bool methodOk: ["amdfrc", "pushflow", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
                                 // What the engine says (read once a second while the switch is on and the row is shown):
                                 // whether the pass really runs, and whether it has a crosshair.
                                 property var stats: ({})
@@ -2127,7 +2127,7 @@ VPage {
                                 label: qsTr("字幕保持")
                                 visible: !veyra.presentationOwned
                                 readonly property bool on: veyra.preferences.pushSubtitleHold === true
-                                readonly property bool methodOk: ["amdfrc", "pushflow", "dlss", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
+                                readonly property bool methodOk: ["amdfrc", "pushflow", "fsr3", "fsr4"].indexOf(veyra.fgBackendName) >= 0
                                 property var stats: ({})
                                 readonly property int holdState: Number(stats.subtitleHoldState || 0)
                                 readonly property int holdPixels: Number(stats.subtitleHoldPixels || 0)
@@ -2381,7 +2381,7 @@ VPage {
                                 }
                                 VRow {
                                     label: qsTr("边缘神盾")
-                                    hint: qsTr("DLSS、FSR、ANR 补帧，及运动来源选“光流”的 XeSS 生效：修人物边缘果冻，背景不再被人物拖着晃")
+                                    hint: qsTr("FSR 补帧，及运动来源选“光流”的 XeSS 生效：修人物边缘果冻，背景不再被人物拖着晃")
                                     VSwitch {
                                         objectName: "list-edge-aegis"
                                         checked: veyra.edgeAegis
