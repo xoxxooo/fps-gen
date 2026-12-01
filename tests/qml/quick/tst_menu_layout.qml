@@ -24,7 +24,10 @@ Item {
             { id: "fsr3", label: "FSR 3.1 · Cross-vendor frame generation", danger: true }
         ]
         value: options[0].label
-        displayValue: "PushFlow · Console frame generation · AMD GPUs"
+        // Deliberately shorter than the value: this is the "compact selection" the test is about
+        // (VSelect shortens and elides the label only when the two differ). Setting it equal to the
+        // label made compactLabel false, so the text wrapped and the select grew to three lines.
+        displayValue: "PushFlow"
     }
     VRow {
         id: row; x: 12; y: 12; width: 285
