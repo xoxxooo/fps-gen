@@ -62753,6 +62753,24 @@
    "ru": "Кодер сначала быстро анализирует изображение, а затем решает, сколько битов получает каждый кадр. При одинаковом битрейте быстрое движение и занятые сцены остаются более ясными."
   },
   {
+   "zh": "编码器初始化失败；AMD VCN：{}；系统编码器：{}",
+   "src": "src/sink/VideoEncoderFactory.cpp",
+   "zh-TW": "編碼器初始化失敗；AMD VCN：{}；系統編碼器：{}",
+   "en": "Encoder failed to initialize; AMD VCN: {}; system encoder: {}",
+   "ja": "エンコーダーの初期化に失敗しました。AMD VCN：{}、システムエンコーダー：{}",
+   "ko": "인코더를 초기화하지 못했습니다. AMD VCN: {}; 시스템 인코더: {}",
+   "nl": "Encoder kon niet worden geïnitialiseerd; AMD VCN: {}; systeemcoder: {}",
+   "de": "Encoder konnte nicht initialisieren; AMD VCN: {}; Systemcodierer: {}",
+   "es": "El encoder no pudo inicializar; AMD VCN: {}; encoder del sistema: {}",
+   "fr": "Échec de l'initialisation du codec ; AMD VCN : {} ; codec système : {}",
+   "it": "Encoder non ha inizializzato; AMD VCN: {}; encoder di sistema: {}",
+   "pt-BR": "Não foi possível inicializar o codificador; AMD VCN: {}; codificador do sistema: {}",
+   "tr": "Encoder başlangıçta başarısız oldu; AMD VCN: {}; sistem encoder: {}",
+   "ar": "تعذر تهيئة المُرمِّز؛ AMD VCN: {}؛ مُرمِّز النظام: {}",
+   "pl": "Enkoder nie został zainicjowany; AMD VCN: {}; enkoder systemu: {}",
+   "ru": "Кодер не удалось инициализировать; AMD VCN: {}; системный кодер: {}"
+  },
+  {
    "zh": "编码器初始化失败；NVENC：{}；系统编码器：{}",
    "src": "src/sink/VideoEncoderFactory.cpp",
    "zh-TW": "編碼器初始化失敗；NVENC：{}；系統編碼器：{}",
