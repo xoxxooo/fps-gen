@@ -19,15 +19,14 @@ QString QmlPlayerBridge::fgBackendName() const {
     return {};
 }
 QVariantList QmlPlayerBridge::fgBackendChoices() const {
+    // Fork (AMD-only): the NVIDIA backends (DLSS frame generation, VFG) are not offered.
     QVariantList choices = {
         QVariantMap{{"id","pushflow"},{"label",tr("PushFlow · PushFPS 自研 · 2X～4X")}},
         QVariantMap{{"id","anr"},{"label",tr("ANR FG · Apex Compute · 实验")},{"danger",true}},
-        QVariantMap{{"id","dlss"},{"label",tr("DLSS 帧生成")}},
         QVariantMap{{"id","xess"},{"label",tr("Intel XeSS · 实验")}},
         QVariantMap{{"id","fsr3"},{"label",tr("FSR 3.1 · 2X")}},
         QVariantMap{{"id","fsr4"},{"label",tr("FSR 4 ML · RX 9000")}},
-        QVariantMap{{"id","amdfrc"},{"label",tr("AMD FRC · 视频补帧 · 2X")}},
-        QVariantMap{{"id","vfg"},{"label",tr("NVIDIA VFG 👑（顶级补帧质量） · RTX 30（实验）/ 40 / 50")},{"gold",true}}
+        QVariantMap{{"id","amdfrc"},{"label",tr("AMD FRC · 视频补帧 · 2X")}}
     };
     if constexpr (!brand::kAnrFrameGeneration) choices.removeAt(1);  // PushFPS: ANR is not offered (Brand.h)
     const auto caps = effectCapabilities();

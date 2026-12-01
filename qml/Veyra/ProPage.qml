@@ -2038,22 +2038,10 @@ VPage {
                                 // 档位与作者原版一致（只有数字档）；自动选择由下方独立开关控制。
                                 hint: veyra.fgDisplayHint.length > 0 ? veyra.fgDisplayHint : veyra.fgMaxMultiplier + qsTr("X 为上限")
                                 hintColor: veyra.fgDisplayHint.length > 0 ? Theme.warn : Theme.t3
-                                // (PushFPS 4.2.2) One of the two is shown; in one layout they can never stand on top of each other.
-                                RowLayout {
-                                spacing: 0
                                 VSeg {
-                                    visible: veyra.fgBackendName !== "vfg"
                                     options: veyra.fgMultiplierChoices
                                     current: String(veyra.fgMultiplier)
                                     onPicked: id => veyra.fgMultiplier = parseInt(id)
-                                }
-                                VSelect {
-                                    objectName: "list-vfg-multiplier"
-                                    visible: veyra.fgBackendName === "vfg"
-                                    options: veyra.fgMultiplierChoices
-                                    value: String(veyra.fgMultiplier) + "X"
-                                    onPicked: id => veyra.fgMultiplier = Number(id)
-                                }
                                 }
                             }
                             // PushFPS adaptive multiplier (EnhancementSettings::fgAdaptive): the multiplier
@@ -2185,29 +2173,6 @@ VPage {
                                     objectName: "list-fg-hudstill"
                                     checked: veyra.preferences.pushHudStill === true
                                     onToggled: checked => veyra.setPreference("pushHudStill", checked)
-                                }
-                            }
-                            VRow {
-                                label: qsTr("DLSS 性能模式")
-                                visible: veyra.fgBackendName === "dlss"
-                                enabled: veyra.dlssgLiteAvailable
-                                opacity: enabled ? 1 : 0.5
-                                hint: veyra.dlssgLiteHint
-                                VSwitch {
-                                    objectName: "list-dlssg-lite"
-                                    checked: veyra.dlssgLite
-                                    onToggled: checked => veyra.dlssgLite = checked
-                                }
-                            }
-                            VRow {
-                                label: qsTr("VFG 质量")
-                                visible: veyra.fgBackendName === "vfg"
-                                hint: qsTr("高质量更耗时；混合档：每对原帧的中间帧用前一档，其余用后一档")
-                                VSelect {
-                                    objectName: "list-vfg-quality"
-                                    options: [{id:"0",label:qsTr("低")},{id:"1",label:qsTr("中")},{id:"2",label:qsTr("高")},{id:"3",label:qsTr("高+中")},{id:"4",label:qsTr("高+低")},{id:"5",label:qsTr("中+低")}]
-                                    value: options[veyra.vfgQuality].label
-                                    onPicked: id => veyra.vfgQuality = Number(id)
                                 }
                             }
                             VRow {

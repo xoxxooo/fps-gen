@@ -844,33 +844,6 @@ VPage {
                             }
                         }
                     }
-                    VH3 { text: "NVIDIA Smooth Motion"; Layout.topMargin: 6 }
-                    VGroup {
-                        objectName: "set-smooth-motion"
-                        VRow {
-                            label: qsTr("Smooth Motion 开启方法")
-                            hint: qsTr("NVIDIA 驱动级 AI 插帧，与软件内补帧二选一")
-                            VButton {
-                                text: smoothHelp.visible ? qsTr("收起") : qsTr("查看")
-                                ghost: true
-                                onClicked: smoothHelp.visible = !smoothHelp.visible
-                            }
-                        }
-                        Text {
-                            id: smoothHelp
-                            visible: false
-                            Layout.fillWidth: true
-                            Layout.leftMargin: 12; Layout.rightMargin: 12; Layout.bottomMargin: 10
-                            text: qsTr("只用驱动补帧时：在专业模式的补帧页关闭补帧，再到 NVIDIA App 打开 Smooth Motion（AI 插帧）。") + "\n"
-                                  + qsTr("只用 DLSS / XeSS 补帧时：到 NVIDIA App 关闭 Smooth Motion。") + "\n"
-                                  + qsTr("软件不检测、不拦截两者叠加，也不修改驱动配置；AMD FSR 补帧暂不提供。")
-                            color: Theme.t2
-                            font.family: Theme.fontUi
-                            font.pixelSize: 12
-                            wrapMode: Text.WordWrap
-                            lineHeight: 1.3
-                        }
-                    }
                 }
                 // --- 录制 --- PushFPS: recordings, comparison clips, instant replay and the virtual camera have their own
                 // page. They stood inside the playback page, in one card of sixty rows (cards inside a card).
@@ -1149,27 +1122,6 @@ VPage {
                                 }
                             }
                             VRow {
-                                label: qsTr("二次编码")
-                                help: qsTr("编码器先快速分析一遍画面，再决定每一帧用多少码率。同样的码率下，快速运动和复杂画面更清晰")
-                                hint: qsTr("仅 NVIDIA（NVENC）。四分之一分辨率的首遍负担小；完整分辨率最好但最重。恒定质量模式下不起作用；标准为关闭")
-                                VSeg {
-                                    objectName: "set-recmultipass"
-                                    options: [{ id: "0", label: qsTr("关闭", "off") }, { id: "1", label: qsTr("四分之一") }, { id: "2", label: qsTr("完整") }]
-                                    current: String(veyra.preferences.recordMultipass !== undefined ? veyra.preferences.recordMultipass : 0)
-                                    onPicked: id => veyra.setPreference("recordMultipass", Number(id))
-                                }
-                            }
-                            VRow {
-                                label: qsTr("心理视觉调优")
-                                help: qsTr("自适应量化：把码率从看不出差别的地方挪到眼睛更敏感的地方（平坦的天空、暗部、静止的细节），减少色块")
-                                hint: qsTr("仅 NVIDIA（NVENC）：空间自适应量化，显卡支持时加上时间自适应量化；标准为关闭")
-                                VSwitch {
-                                    objectName: "set-recpsychoaq"
-                                    checked: veyra.preferences.recordPsychoAq === true
-                                    onToggled: v => veyra.setPreference("recordPsychoAq", v)
-                                }
-                            }
-                            VRow {
                                 label: qsTr("恢复标准设置")
                                 hint: qsTr("显卡不支持某个组合时，录制会自动改用标准设置并提示")
                                 VButton {
@@ -1180,7 +1132,6 @@ VPage {
                                         veyra.setPreference("recordRateControl", 1); veyra.setPreference("recordQuality", 22)
                                         veyra.setPreference("recordPreset", 4); veyra.setPreference("recordKeyframe", 2)
                                         veyra.setPreference("recordAudioKbps", 192); veyra.setPreference("recordContainer", 0)
-                                        veyra.setPreference("recordMultipass", 0); veyra.setPreference("recordPsychoAq", false)
                                     }
                                 }
                             }
