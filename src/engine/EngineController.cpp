@@ -62,6 +62,9 @@
 #include "veyra/engine/PreviewGpuSession.h"
 #include "veyra/engine/EffectChain.h"
 #include "veyra/engine/PosterFrame.h"
+#include "veyra/engine/FrameGenerationSelection.h"
+#include "veyra/gfx/AmfFrcBackend.h"
+#include "veyra/pushflow/PushFlowBackend.h"
 #include <avrt.h>
 #include <chrono>
 #include <filesystem>
@@ -78,6 +81,15 @@ namespace veyra::engine {
 using Clock=std::chrono::steady_clock;
 namespace {
 double elapsedMs(Clock::time_point from){return std::chrono::duration<double,std::milli>(Clock::now()-from).count();}
+// The frame-generation fallback chain's targets: where the driver's AMF FRC
+// runtime and the PushFlow runtime files stand on this machine (file check
+// only; the graph still reports a real failure if either turns out to fail).
+FrameGenerationAvailability fgRecoveryAvailability(){
+    FrameGenerationAvailability available{};
+    available.amdFrc=gfx::AmfFrcBackend::runtimeInstalled();
+    available.pushFlow=pushflow::runtimeInstalled(runtime::localRuntimeDirectory().wstring());
+    return available;
+}
 int64_t monotonic100ns(){return std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now().time_since_epoch()).count()/100;}
 struct OnExit {std::function<void()> action;~OnExit(){action();}};
 void logFrameFlow(const diagnostics::FrameFlowMetrics& m,const char* state){
@@ -979,7 +991,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     backendRecoveryWarning+=std::format(L"当前最多支持 {}X 帧生成，已按 {}X 应用",clamped,clamped);
                 }
                 if(FAILED(ctx.device()->GetDeviceRemovedReason()))return false;
-                if(!clampedOverCapability&&!disableFailedBackend(reduced,failure))return false;
+                if(!clampedOverCapability&&!disableFailedBackend(reduced,failure,fgRecoveryAvailability()))return false;
                     veyra::log::warn("backend-recovery",std::format("initialization failed component={} attempt={} revision={} -> nr={} sr={} multiplier={}; original SDK error above",unsigned(failure),attempt+1,reduced.revision,reduced.nr,reduced.sr,reduced.multiplier));
                     if(!backendRecoveryWarning.empty())backendRecoveryWarning+=L"；";
                     const uint32_t ngxResult=uint32_t(graph->failedNgxResult());
@@ -991,10 +1003,20 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         backendRecoveryWarning+=L"AMD FRC 未能启用（需要 AMD 显卡和驱动自带的 AMF 运行库），已关闭补帧；原因见日志";
                     else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::PushFlow&&failure==FailedBackend::Fg)
                         backendRecoveryWarning+=L"PushFlow 未能启用（需要 DirectX 12 显卡和 PushFlow 运行组件），已关闭补帧；原因见日志";
-                    else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Fsr4&&failure==FailedBackend::Fg)
+                    else if(selected.settings.frameGenerationBackend==FrameGenerationBackend::Fsr4&&failure==FailedBackend::Fg&&reduced.frameGenerationBackend==FrameGenerationBackend::Fsr)
                     {
                         backendRecoveryWarning+=L"FSR 4 ML 提供方不可用（需要支持的 RX 9000 和驱动），已改用 FSR 3.1；原因见日志";
                         veyra::log::warn("fsr-fg","FSR 4 ML unavailable on this adapter/driver; switching to FSR 3.1 at 2X");
+                    }
+                    else if(failure==FailedBackend::Fg&&reduced.frameGenerationBackend==FrameGenerationBackend::AmdFrc)
+                    {
+                        backendRecoveryWarning+=L"FSR 补帧不可用，已改用 AMD FRC（2X）；原因见日志";
+                        veyra::log::warn("fsr-fg","FSR frame generation failed; switching to AMD FRC");
+                    }
+                    else if(failure==FailedBackend::Fg&&reduced.frameGenerationBackend==FrameGenerationBackend::PushFlow)
+                    {
+                        backendRecoveryWarning+=L"FSR 补帧不可用，已改用 PushFlow；原因见日志";
+                        veyra::log::warn("fsr-fg","FSR frame generation failed; switching to PushFlow");
                     }
                     else if((ngxResult&0xFFF00000u)==0xBAD00000u)
                         backendRecoveryWarning+=std::wstring(backendFailureName(failure))+L"："+ngxFailureHint(ngxResult)+std::format(L"（NGX 0x{:08X}，驱动 {}），已关闭依赖效果",ngxResult,ctx.adapter().driverVersion);
@@ -1835,7 +1857,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             auto recoverXessPresentation=[&]{
                 if(!presenter.xessFailed()||FAILED(ctx.device()->GetDeviceRemovedReason()))return false;
                 auto reduced=options.snapshot();
-                if(!disableFailedBackend(reduced,FailedBackend::Fg))return false;
+                if(!disableFailedBackend(reduced,FailedBackend::Fg,fgRecoveryAvailability()))return false;
                 holdFileAudio();fileAudioAlignPending=true;
                 drainLivePresentation();
                 if(!ring.drainQueue()||!ring.discardRecording())return false;
@@ -3051,7 +3073,7 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     const auto failedComponent=graph->failedBackend();
                     if(!transaction){
                         auto reduced=options.snapshot();
-                        if(SUCCEEDED(ctx.device()->GetDeviceRemovedReason())&&disableFailedBackend(reduced,failedComponent)){
+                        if(SUCCEEDED(ctx.device()->GetDeviceRemovedReason())&&disableFailedBackend(reduced,failedComponent,fgRecoveryAvailability())){
                             const auto attempted=options.snapshot();
                             drainLivePresentation();
                             if(!ring.drainQueue()||!ring.discardRecording()){status(L"增强故障恢复排空失败",true);break;}

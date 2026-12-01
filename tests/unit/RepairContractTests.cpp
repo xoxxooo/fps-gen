@@ -1001,6 +1001,27 @@ int main(){
                 "a failing FSR 3.1 then turns frame generation off");
             check(!engine::disableFailedBackend(ml4,engine::FailedBackend::Fg),"no further FG recovery after frame generation is off");
         }
+        {
+            const auto fsrSettings=[&](){engine::EnhancementSettings s;s.frameGenerationBackend=F::Fsr;s.multiplier=2;return s;};
+            engine::FrameGenerationAvailability frcAvail;frcAvail.amdFrc=true;
+            engine::EnhancementSettings f1=fsrSettings();
+            check(engine::disableFailedBackend(f1,engine::FailedBackend::Fg,frcAvail)&&f1.frameGenerationBackend==F::AmdFrc&&f1.multiplier==2,
+                "a failing FSR 3.1 falls to AMD FRC at 2X when the driver runtime is installed");
+            engine::EnhancementSettings f2=f1;
+            check(engine::disableFailedBackend(f2,engine::FailedBackend::Fg,frcAvail)&&f2.multiplier==1&&f2.frameGenerationBackend==F::AmdFrc,
+                "a failing AMD FRC then turns frame generation off");
+            engine::FrameGenerationAvailability pfAvail;pfAvail.pushFlow=true;
+            engine::EnhancementSettings f3=fsrSettings();
+            check(engine::disableFailedBackend(f3,engine::FailedBackend::Fg,pfAvail)&&f3.frameGenerationBackend==F::PushFlow&&f3.multiplier==2,
+                "a failing FSR 3.1 falls to PushFlow when only its runtime is installed");
+            engine::FrameGenerationAvailability bothAvail;bothAvail.amdFrc=true;bothAvail.pushFlow=true;
+            engine::EnhancementSettings f4=fsrSettings();
+            check(engine::disableFailedBackend(f4,engine::FailedBackend::Fg,bothAvail)&&f4.frameGenerationBackend==F::AmdFrc,
+                "the fallback prefers the driver FRC over PushFlow");
+            engine::EnhancementSettings f5=fsrSettings();
+            check(engine::disableFailedBackend(f5,engine::FailedBackend::Fg)&&f5.multiplier==1&&f5.frameGenerationBackend==F::Fsr,
+                "without availability information a failing FSR 3.1 turns frame generation off as before");
+        }
     }
     // Custom (P7): parity between the CPU reference in DoviBlElCompose.h and the
     // reconstruction the HLSL shader actually performs. The shader is written from

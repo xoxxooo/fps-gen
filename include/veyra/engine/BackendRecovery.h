@@ -1,5 +1,6 @@
 #pragma once
 #include "veyra/engine/EnhancementSettings.h"
+#include "veyra/engine/FrameGenerationSelection.h"
 
 namespace veyra::engine {
 enum class FailedBackend { None, Infrastructure, OpticalFlow, NgxCore, Nr, Sr, Fg, VideoHdr, Dlaa };
@@ -53,7 +54,11 @@ inline const wchar_t* backendFailureName(FailedBackend backend) {
 }
 // Disable only the failed feature and its consumers. Never substitute zero
 // motion for a failed optical-flow backend while claiming normal enhancement.
-inline bool disableFailedBackend(EnhancementSettings& settings,FailedBackend backend){
+// available: which frame-generation fallback targets exist on this machine
+// (the driver's AMF FRC runtime, the PushFlow runtime files); the default is
+// none, which keeps the old behaviour of turning frame generation off.
+inline bool disableFailedBackend(EnhancementSettings& settings,FailedBackend backend,
+    const FrameGenerationAvailability& available=FrameGenerationAvailability{}){
     const auto before=settings;
     const auto disableDlaa=[&] {
         if(settings.antiAlias.usesDlaa())settings.antiAlias.enabled=false;
@@ -67,10 +72,15 @@ inline bool disableFailedBackend(EnhancementSettings& settings,FailedBackend bac
     case FailedBackend::Sr:settings.sr=false;break;
     // FSR 4 ML needs an RX 9000 whose driver provider offers the ML version.
     // Without it FSR 3.1 (any DirectX 12 GPU) keeps 2X frame generation running
-    // instead of turning it off; the caller says so. A failing FSR 3.1 then
-    // turns frame generation off as before.
+    // instead of turning it off; the caller says so. On AMD a failing FSR 3.1
+    // then falls to the driver's FRC, then to PushFlow, when the caller says
+    // they are installed (available); otherwise frame generation turns off as
+    // before. Each event switches at most one step down, so the chain cannot
+    // loop: Fsr4, Fsr, AmdFrc or PushFlow, off.
     case FailedBackend::Fg:
         if(settings.frameGenerationBackend==FrameGenerationBackend::Fsr4)settings.frameGenerationBackend=FrameGenerationBackend::Fsr;
+        else if(settings.frameGenerationBackend==FrameGenerationBackend::Fsr&&available.amdFrc)settings.frameGenerationBackend=FrameGenerationBackend::AmdFrc;
+        else if(settings.frameGenerationBackend==FrameGenerationBackend::Fsr&&available.pushFlow)settings.frameGenerationBackend=FrameGenerationBackend::PushFlow;
         else settings.multiplier=1;
         break;
     case FailedBackend::NgxCore:
