@@ -933,7 +933,6 @@ public:
     uint64_t nvofNextOutValue() const;
     uint64_t nrCreateResult() const { return nrResult_; }
     uint64_t failedNgxResult() const;
-    const std::wstring& driverRequirementNotice() const {return driverRequirementNotice_;}
     // Scenario toggles (probe/UI): gates only; the feature handles stay alive.
     // setNrEnabled also refreshes the section-5 blit SRV (slot 2) so the
     // videoFrame source follows workRgba (NR off) or finalRgba (NR on).
