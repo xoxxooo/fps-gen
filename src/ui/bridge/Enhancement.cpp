@@ -787,15 +787,6 @@ bool applyAntiAliasKey(engine::AntiAliasSettings& a, bool& enabled, const QStrin
     return false;
 }
 }
-// DLAA is DLSS SR at the picture's own size: available exactly where DLSS SR is,
-// with the same reason shown when it is not.
-bool QmlPlayerBridge::dlaaAllowed() {
-    const auto dlss = effectCapabilities().value(QStringLiteral("sr0")).toMap();
-    if (dlss.value(QStringLiteral("available")).toBool()) return true;
-    const QString reason = dlss.value(QStringLiteral("reason")).toString();
-    emit notice(reason.isEmpty() ? tr("DLAA 需要支持 DLSS 的 NVIDIA RTX 显卡") : tr("DLAA 不可用：%1").arg(reason), true);
-    return false;
-}
 bool QmlPlayerBridge::antiAliasEnabled() const {
     const auto* node = impl_->chain.firstOf(engine::EffectType::AntiAliasing);
     return node && node->enabled;
@@ -814,7 +805,9 @@ QVariantMap QmlPlayerBridge::antiAliasParamsAt(int index) const {
     return antiAliasMap(&impl_->chain.nodes[index], index);
 }
 bool QmlPlayerBridge::setAntiAliasParameter(const QString& key, double value) {
-    if (key == QLatin1String("method") && std::lround(value) == int(engine::AntiAliasMethod::Dlaa) && !dlaaAllowed()) return false;
+    // DLAA (method 3) is no longer offered: this fork ships no DLSS SR to run it, and a legacy preset
+    // that still carries it loads as SMAA (engine::readAntiAlias).
+    if (key == QLatin1String("method") && std::lround(value) == int(engine::AntiAliasMethod::Dlaa)) return false;
     auto& c = impl_->chain;
     for (uint32_t i = 0; i < c.nodeCount; ++i)
         if (c.nodes[i].type == engine::EffectType::AntiAliasing) return setAntiAliasParameterAt(int(i), key, value);
@@ -845,7 +838,9 @@ bool QmlPlayerBridge::setAntiAliasParameter(const QString& key, double value) {
     return true;
 }
 bool QmlPlayerBridge::setAntiAliasParameterAt(int index, const QString& key, double value) {
-    if (key == QLatin1String("method") && std::lround(value) == int(engine::AntiAliasMethod::Dlaa) && !dlaaAllowed()) return false;
+    // DLAA (method 3) is no longer offered: this fork ships no DLSS SR to run it, and a legacy preset
+    // that still carries it loads as SMAA (engine::readAntiAlias).
+    if (key == QLatin1String("method") && std::lround(value) == int(engine::AntiAliasMethod::Dlaa)) return false;
     auto& c = impl_->chain;
     if (index < 0 || uint32_t(index) >= c.nodeCount || c.nodes[index].type != engine::EffectType::AntiAliasing) return false;
     auto& node = c.nodes[index];

@@ -1777,8 +1777,6 @@ private:
     engine::RecordingSettings recordingOptions() const;
     void syncReplay();
     void pollReplay();
-    // DLAA anti-aliasing needs the DLSS SR runtime and adapter; false (with a notice) otherwise.
-    bool dlaaAllowed();
     // 抖音直播伴侣 running (gfx/PresentationHooks.h): Realtime GPU priority is capped at
     // High while it runs and restored when it exits; 监控软件兼容 "off" leaves it alone.
     void updateLiveCompanionCompat();

@@ -74,26 +74,6 @@ Item {
             compare(root.edits[0].key, "method"); compare(root.edits[0].amount, 2)
             compare(root.edits[1].key, "temporal"); compare(root.edits[1].amount, 2)
         }
-        // DLAA (2026-11-08): no tiers, no MLAA or SMAA rows.
-        function test_dlaa_rows() {
-            withParams({method: 3, quality: 0})
-            compare(child("quality").visible, false)
-            compare(child("temporal").visible, false)
-            compare(child("mlaa-threshold").visible, false)
-            compare(child("mlaa-strength").visible, false)
-            compare(child("method").current, "3")
-        }
-        // The DLAA option follows DLSS SR's availability (same runtime and adapters).
-        function test_dlaa_option_follows_dlss() {
-            compare(option(child("method"), "3").enabled, false)
-            const caps = Object.assign({}, savedCapabilities); caps.sr0 = {available: true, reason: ""}
-            veyra.effectCapabilities = caps
-            const dlaa = option(child("method"), "3")
-            compare(dlaa.enabled, true)
-            mouseClick(dlaa, dlaa.width / 2, dlaa.height / 2)
-            compare(root.edits.length, 1)
-            compare(root.edits[0].key, "method"); compare(root.edits[0].amount, 3)
-        }
         function test_slider_edits_round() {
             withParams({method: 2, quality: 0})
             child("mlaa-threshold").moved(0.1234)
