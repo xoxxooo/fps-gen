@@ -685,12 +685,24 @@ jobs:
           & D:\pf-zip\Install-PushFPS.ps1 -Gpu AMD -InstallDir D:\pf-install-amd-no -NoShortcuts -NoLaunch -AmdRuntimeDependencies No -ExperimentalExtras No
           if ($LASTEXITCODE -ne 0) { throw "AMD install without the AMD runtimes exit $LASTEXITCODE" }
           foreach ($d in 'runtime\amd-nr-rdna3', 'runtime\amd-nr') { if (Test-Path "D:\pf-install-amd-no\$d") { throw "AMD install without runtimes still has $d" } }
-          Remove-Item D:\pf-install-amd-no -Recurse -Force
-          Remove-Item D:\pf-install-amd -Recurse -Force
+          # Removing a test install cannot report a product defect, and it used to fail the whole job: a
+          # transient handle (Defender, the search indexer) on docs\images made Remove-Item report
+          # "The directory is not empty" two seconds after the extraction, and 80 minutes of build, QML and
+          # install checks were lost to it. Three attempts and a warning instead.
+          function Remove-TestInstall([string]$path) {
+            for ($i = 0; $i -lt 3; $i++) {
+              if (-not (Test-Path -LiteralPath $path)) { return }
+              Remove-Item -LiteralPath $path -Recurse -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 2
+            }
+            if (Test-Path -LiteralPath $path) { Write-Host "::warning::could not remove the test install $path (a handle is still open)" }
+          }
+          Remove-TestInstall 'D:\pf-install-amd-no'
+          Remove-TestInstall 'D:\pf-install-amd'
           & D:\pf-zip\Install-PushFPS.ps1 -Gpu NVIDIA -InstallDir D:\pf-install-nvx -NoShortcuts -NoLaunch -ExperimentalExtras Yes
           if ($LASTEXITCODE -ne 0) { throw "NVIDIA install with extras exit $LASTEXITCODE" }
           if (-not (Test-Path D:\pf-install-nvx\runtime\experimental\nr-ampere\nvngx_dlssnr.dll)) { throw 'opt-in RTX 30 extra was not installed' }
-          Remove-Item D:\pf-install-nvx -Recurse -Force
+          Remove-TestInstall 'D:\pf-install-nvx'
           Write-Host 'Default installs carry only licensed files; the experimental extras install on request.' 
           # Start it and make sure Windows resolves every DLL and the program reaches its QML session.
           $p = Start-Process D:\pf-install\PushFPS.exe -PassThru

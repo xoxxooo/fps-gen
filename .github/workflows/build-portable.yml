@@ -20,6 +20,10 @@ on:
     branches: [main, 'p/**']
     paths:
       - 'portable/**'
+      # The preview compiles a subset of the Windows design files into its own module
+      # (portable/app/CMakeLists.txt, pushfps_shared_names): Theme, VSelect, VRow, PushDiagnose.js and the
+      # rest. Without this, a change to one of them never rebuilt the preview that carries it.
+      - 'qml/Veyra/**'
       - 'include/veyra/engine/PushPacingRepair.h'
       - 'include/veyra/sink/PushAudioTrim.h'
       - 'include/veyra/engine/LiveStream.h'
