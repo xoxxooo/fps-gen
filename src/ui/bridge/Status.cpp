@@ -482,7 +482,6 @@ void QmlPlayerBridge::updateRunStatus() {
         else if (!fgHint.isEmpty()) detail << fgHint;
         else if (s.applied.multiplier > 1 && (s.fgBudgetLimited || s.xessGenerationSuppressed) &&
                  (!rate.policyLimited()||i.history.overloaded)) detail << tr("调度降档");
-        }
         if (s.nominalSourceFps > 0.01) detail << tr("源 %1 fps").arg(s.nominalSourceFps, 0, 'f', 2);
         if(active&&f.rateWindowReady&&rate.targetFps>0)detail<<tr("有效目标 %1 fps").arg(rate.targetFps,0,'f',1);
         const auto autoState=nrAutoStatus();if(!autoState.isEmpty())detail<<autoState;
