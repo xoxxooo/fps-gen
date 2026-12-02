@@ -895,11 +895,6 @@ public:
     // does not match the content domain). The engine surfaces this in the
     // status panel so the refusal is visible, not only logged.
     const std::wstring& colorLutNotice() const { return colorLutNotice_; }
-    // DLAA instances that pass the picture through instead (shown with the
-    // colour status, like a refused LUT), and how many DLAA evaluations ran.
-    const std::wstring& antiAliasNotice() const { return antiAliasNotice_; }
-    uint64_t dlaaEvaluateCount() const;
-    uint64_t dlaaMotionEvaluateCount() const;
     // Beauty nodes: a problem that disables them (shown, never only logged), and the
     // faces the shared tracker found a few frames ago (status only; the picture
     // uses this frame's GPU result).
@@ -1001,7 +996,6 @@ private:
     // the source's size, the resized copy otherwise, null without flow.
     ID3D12Resource* fsrSourceMotion(bool haveFlow)const;
     UINT secondSrFlowSet()const{return 4+UINT(nrInstances_.size());}
-    UINT dlaaFlowSet(UINT index)const{return secondSrFlowSet()+1+index;}
     ComPtr<ID3D12Resource> videoHdrInput_,videoHdrOutput_;
     ComPtr<ID3D12Resource> residualRgba_,nrFlow_,baseFlow_;
     ComPtr<ID3D12Resource> preSrProtectionRgba_;
@@ -1132,33 +1126,13 @@ private:
     std::array<std::unique_ptr<AntiAliasPass>,engine::kMaxAntiAliasInstances> antiAliasPasses_{};
     std::array<ComPtr<ID3D12Resource>,engine::kMaxAntiAliasInstances> antiAliasOutputs_{};
     bool createAntiAlias(uint32_t parameter,uint32_t width,uint32_t height);
-    // DLAA instances (user request 2026-11-08), by the same parameter ordinal:
-    // DLSS SR created at the instance's own size in its DLAA mode. Motion is this
-    // frame's optical-flow field of that size (none: zero motion and a reset, so
-    // no history is reused); a copy where DLSS cannot run (still images, no NGX
-    // feature), and antiAliasNotice_ says so.
+    // Anti-aliasing nodes are spatial passes (AntiAliasPass). A legacy DLAA instance
+    // (method 3) is mapped to SMAA by describeAntiAlias, so nothing here has a DLSS
+    // feature, its own motion or a notice any more.
     struct SignedHdrRestore { ComPtr<ID3D12Resource> raw; ComputePass pass; };
     bool createSignedHdrRestore(SignedHdrRestore& restore,uint32_t width,uint32_t height);
     void bindSignedHdrRestore(SignedHdrRestore& restore,ID3D12Resource* input,ID3D12Resource* output);
     void finishTemporalOutput(ID3D12GraphicsCommandList* list,SignedHdrRestore& restore,ID3D12Resource* output);
-    struct DlaaInstance {
-        std::unique_ptr<ngx::DlssSrBackend> backend;
-        ComPtr<ID3D12Resource> zeroMotion,depth,adaptedMotion;
-        SignedHdrRestore hdr;
-        ID3D12Resource* input=nullptr;
-        uint32_t width=0,height=0;
-        bool copy=false,motionLogged=false;
-        uint64_t evaluations=0,motionless=0;
-    };
-    std::array<DlaaInstance,engine::kMaxAntiAliasInstances> dlaa_{};
-    std::wstring antiAliasNotice_;
-    // This frame's flow fields are written (the frame's haveFlow), for DLAA motion.
-    bool frameFlowValid_=false;
-    // An enabled DLAA instance that will run DLSS (not a still image, NVIDIA).
-    bool dlaaRequested() const;
-    // The source-size slot runs after the optical flow when it holds DLAA.
-    bool sourcePostAfterFlow() const;
-    bool dispatchDlaa(ID3D12GraphicsCommandList* list,const SlotPass& pass,bool reset);
     // Beauty nodes by parameter ordinal, plus what they share: the face tracker,
     // the faces buffer (a zero buffer when the detector is unavailable) and this
     // frame's original - the picture before every effect node. Without a fused

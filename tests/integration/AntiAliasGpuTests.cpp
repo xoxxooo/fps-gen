@@ -17,7 +17,6 @@
 //   real-frame: a captured picture (VEYRA_AA_FRAME, binary PPM) through SMAA high
 //   without NR and with a real NR layer before / after it; the outputs go to
 //   VEYRA_AA_FRAME_OUT as PPM for comparison. A diagnostic, not part of a sweep.
-// dlaa-*: DLAA through real NGX graphs (see the block above the case list).
 // VEYRA_AA_GPU_DEBUG=1 enables the D3D12 debug layer and fails on its errors.
 #include "veyra/engine/PreviewGpuSession.h"
 #include "veyra/engine/GraphDescription.h"
@@ -678,13 +677,7 @@ int timingCase(unsigned width, unsigned height, bool dense = false) {
 }
 
 
-// ---- DLAA (user request 2026-11-08): NGX DLSS at the picture's own size ---------------
-// dlaa-sdr: the list chain's anti-aliasing at the source size (NR and SR off), a
-//   scene panning one pixel a frame: every frame runs DLSS in its DLAA mode with
-//   optical-flow motion, flat areas stay close, edges change. dlaa-sr: the same in
-//   front of DLSS SR. dlaa-hdr: P010 PQ input, scRGB output, no NaN/Inf, the flat
-//   highlight patch and out-of-709 colours kept. dlaa-still: a still image passes
-//   through bit-identical, with the notice, and DLSS never runs.
+// ---- Temporal SR graphs (HDR) --------------------------------------------------------
 AVFrame* shiftedFrame(const Scene& scene, double dx) {
     AVFrame* f = av_frame_alloc();
     if (!f) return nullptr;
@@ -769,14 +762,7 @@ DlaaRun dlaaRun(const AntiAliasSettings& a, unsigned frames, double step, bool s
         av_frame_free(&frame);
     }
     if (ok) {
-        r.dlaa = session.graph->dlaaEvaluateCount(); r.motion=session.graph->dlaaMotionEvaluateCount();
-        r.sr = session.graph->metrics().srEvaluateCount; r.notice = session.graph->antiAliasNotice();
-        if(a.enabled&&a.usesDlaa()&&!still){
-            auto changed=settings;changed.dlssSrModel=1;
-            r.modelRebuild=!session.graph->applySettings(changed);
-            changed=settings;changed.opticalFlowBackend=engine::OpticalFlowBackend::GpuDis;
-            r.flowRebuild=!session.graph->applySettings(changed);
-        }
+        r.sr = session.graph->metrics().srEvaluateCount;
     }
     r.ok = ok;
     session.ring.drainQueue(); session.graph->shutdown(); session.shutdown();
@@ -787,84 +773,9 @@ DlaaRun dlaaRun(const AntiAliasSettings& a, unsigned frames, double step, bool s
             auto* m=reinterpret_cast<D3D12_MESSAGE*>(storage.data());messages->GetMessage(i,m,&bytes);
             if(m->Severity<=D3D12_MESSAGE_SEVERITY_ERROR){++errors;std::printf("D3D_ERROR %s\n",m->pDescription);}
         }
-        check(errors==0,"DLAA/FSR graph: D3D12 debug layer reports zero errors");r.ok=r.ok&&errors==0;
+        check(errors==0,"temporal SR graph: D3D12 debug layer reports zero errors");r.ok=r.ok&&errors==0;
     }
     return r;
-}
-int dlaaCase(const std::string& name, bool sr,bool two=false) {
-    const auto dlaa = aa(AntiAliasMethod::Dlaa, 0);
-    AntiAliasSettings off = dlaa; off.enabled = false;
-    constexpr unsigned frames = 12;
-    const auto on = dlaaRun(dlaa, frames, 1.0, sr, false, false,0,two), base = dlaaRun(off, frames, 1.0, sr, false, false,0,two);
-    check(on.ok && base.ok && on.last.pixels.size() == base.last.pixels.size(), name + ": real graph runs with DLAA on and off");
-    if (!on.ok || !base.ok || on.last.pixels.size() != base.last.pixels.size()) return 1;
-    std::printf("METRIC case=%s dlaaEvaluations=%llu srEvaluations=%llu out=%ux%u notice=%zu\n", name.c_str(),
-                (unsigned long long)on.dlaa, (unsigned long long)on.sr, on.last.width, on.last.height, on.notice.size());
-    check(on.dlaa == frames*(two?2:1) && on.notice.empty(), name + ": DLSS ran in its DLAA mode on every frame and instance");
-    check(on.modelRebuild&&on.flowRebuild,name+": model and flow backend changes require rebuilding the native features");
-    check(!sr || (on.sr > 0 && base.sr > 0), name + ": DLSS SR ran behind it");
-    if (!sr) {
-        // The last frame's scene: flat pixels nearly unchanged, edges changed.
-        const Scene scene; std::vector<uint8_t> labels(size_t(scene.width) * scene.height);
-        for (unsigned y = 0; y < scene.height; ++y)
-            for (unsigned x = 0; x < scene.width; ++x) labels[size_t(y) * scene.width + x] = uint8_t(scene.label(x + 0.5 - double(frames - 1), y + 0.5));
-        double flatDiff = 0, edgeDiff = 0; size_t flat = 0, edges = 0;
-        for (int y = 4; y + 4 < int(scene.height); ++y)
-            for (int x = 4; x + 4 < int(scene.width); ++x) {
-                const auto l = labels[size_t(y) * scene.width + x]; bool same = true, nearEdge = false;
-                for (int dy = -4; dy <= 4; ++dy)
-                    for (int dx = -4; dx <= 4; ++dx) {
-                        const bool s = labels[size_t(y + dy) * scene.width + x + dx] == l;
-                        same &= s; if (std::abs(dx) <= 1 && std::abs(dy) <= 1) nearEdge |= !s;
-                    }
-                double d = 0; const size_t i = (size_t(y) * scene.width + x) * 4;
-                for (unsigned c = 0; c < 3; ++c) d += std::abs(double(on.last.pixels[i + c]) - base.last.pixels[i + c]) / 3.0;
-                if (same) { flatDiff += d; ++flat; }
-                if (nearEdge) { edgeDiff += d; ++edges; }
-            }
-        flatDiff /= double(std::max<size_t>(flat, 1)); edgeDiff /= double(std::max<size_t>(edges, 1));
-        std::printf("METRIC case=%s flatMeanDiff=%.3f (n=%zu) edgeMeanDiff=%.3f (n=%zu) 8-bit\n", name.c_str(), flatDiff, flat, edgeDiff, edges);
-        check(flatDiff < 1.5, name + ": flat areas stay within 1.5/255 of the input on average");
-        check(edgeDiff > 2 * flatDiff && edgeDiff > 0.5, name + ": edges change more than flat areas");
-    }
-    return failures ? 1 : 0;
-}
-int dlaaHdrCase() {
-    const auto on = dlaaRun(aa(AntiAliasMethod::Dlaa, 0), 8, 0.0, false, true, false);
-    AntiAliasSettings offSettings = aa(AntiAliasMethod::Dlaa, 0); offSettings.enabled = false;
-    const auto off = dlaaRun(offSettings, 8, 0.0, false, true, false);
-    check(on.ok && off.ok && on.lastHalf.size() == off.lastHalf.size() && !on.lastHalf.empty(), "dlaa-hdr: real graph runs with HDR input and scRGB output");
-    if (!on.ok || !off.ok || on.lastHalf.size() != off.lastHalf.size() || on.lastHalf.empty()) return 1;
-    size_t bad = 0; double patchOn = 0, patchOff = 0; size_t patch = 0, negativeOff = 0, negativeOn = 0;
-    const Scene scene;
-    for (unsigned y = 0; y < scene.height; ++y)
-        for (unsigned x = 0; x < scene.width; ++x) {
-            const size_t i = (size_t(y) * scene.width + x) * 4;
-            for (unsigned c = 0; c < 3; ++c) bad += !std::isfinite(on.lastHalf[i + c]);
-            const bool negOff = std::min({off.lastHalf[i], off.lastHalf[i + 1], off.lastHalf[i + 2]}) < -1e-3f;
-            negativeOff += negOff; negativeOn += negOff && std::min({on.lastHalf[i], on.lastHalf[i + 1], on.lastHalf[i + 2]}) < -1e-3f;
-            if (inPatch(x, y) && inPatch(x - 4, y - 4) && inPatch(x + 4, y + 4)) {
-                patchOn += 0.2126 * on.lastHalf[i] + 0.7152 * on.lastHalf[i + 1] + 0.0722 * on.lastHalf[i + 2];
-                patchOff += 0.2126 * off.lastHalf[i] + 0.7152 * off.lastHalf[i + 1] + 0.0722 * off.lastHalf[i + 2]; ++patch;
-            }
-        }
-    const double ratio = patch && patchOff > 0 ? patchOn / patchOff : 0;
-    std::printf("METRIC case=dlaa-hdr dlaaEvaluations=%llu nonFinite=%zu highlightPatch=%zu ratio=%.4f negativeOff=%zu negativeKept=%zu\n",
-                (unsigned long long)on.dlaa, bad, patch, ratio, negativeOff, negativeOn);
-    check(on.dlaa == 8 && on.notice.empty(), "dlaa-hdr: DLSS ran in its DLAA mode on every frame");
-    check(bad == 0, "dlaa-hdr: no NaN / Inf in the scRGB output");
-    check(patch > 0 && std::abs(ratio - 1.0) < 0.02, "dlaa-hdr: the flat highlight patch keeps its luminance within 2%");
-    check(negativeOff > 0 && negativeOn == negativeOff, "dlaa-hdr: out-of-709 colours keep their negative components");
-    return failures ? 1 : 0;
-}
-int dlaaStillCase() {
-    const auto on = dlaaRun(aa(AntiAliasMethod::Dlaa, 0), 1, 0.0, false, false, true);
-    AntiAliasSettings offSettings = aa(AntiAliasMethod::Dlaa, 0); offSettings.enabled = false;
-    const auto off = dlaaRun(offSettings, 1, 0.0, false, false, true);
-    check(on.ok && off.ok, "dlaa-still: still-image graphs run");
-    check(on.ok && off.ok && on.last.pixels == off.last.pixels, "dlaa-still: the picture passes through bit-identical");
-    check(on.ok && on.dlaa == 0 && !on.notice.empty(), "dlaa-still: DLSS never runs and the notice says why");
-    return failures ? 1 : 0;
 }
 
 int temporalSrHdrCase(const char* name,unsigned quality){
@@ -909,20 +820,8 @@ std::vector<Case> cases() {
     c.push_back({"node-prenr", [] { return nodeCase("node-prenr", {srNode(), aaNode(aa(AntiAliasMethod::Smaa, 2)), nrNode()}, 1); }});
     c.push_back({"node-source-and-tail", [] {
         return nodeCase("node-source-and-tail", {aaNode(aa(AntiAliasMethod::Smaa, 0)), srNode(), nrNode(), aaNode(aa(AntiAliasMethod::Fxaa, 1))}, 2); }});
-    c.push_back({"dlaa-sdr", [] { return dlaaCase("dlaa-sdr", false); }});
-    c.push_back({"dlaa-sr", [] { return dlaaCase("dlaa-sr", true); }});
-    c.push_back({"dlaa-two", [] { return dlaaCase("dlaa-two",false,true); }});
     c.push_back({"fsr-hdr", [] { return temporalSrHdrCase("fsr-hdr",engine::kVideoSrFsr); }});
     c.push_back({"dlss-hdr", [] { return temporalSrHdrCase("dlss-hdr",0); }});
-    c.push_back({"dlaa-1440p-flow", [] {
-        const auto r=dlaaRun(aa(AntiAliasMethod::Dlaa,0),4,2,true,false,false,2,false,true);
-        std::printf("METRIC dlaa-1440p-flow evaluations=%llu withMotion=%llu sr=%llu\n",
-            (unsigned long long)r.dlaa,(unsigned long long)r.motion,(unsigned long long)r.sr);
-        check(r.ok&&r.dlaa==4&&r.motion==3&&r.sr==4&&r.last.width==3840,"1440p DLAA uses the adapted 1080p flow with 4K SR active");
-        return failures?1:0;
-    }});
-    c.push_back({"dlaa-hdr", [] { return dlaaHdrCase(); }});
-    c.push_back({"dlaa-still", [] { return dlaaStillCase(); }});
     c.push_back({"tiled-image", [] { return tiledCase(); }});
     c.push_back({"real-frame", [] { return realFrameCase(); }});
     c.push_back({"timing-1080p", [] { return timingCase(1920, 1080); }});

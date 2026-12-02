@@ -1608,20 +1608,22 @@ static void testSupersampleSr(){
 
 int main() {
     {
+        // A legacy DLAA instance (method 3) is mapped to SMAA when the graph is staged, so
+        // it no longer depends on the DLSS SR model and no longer consumes optical flow:
+        // the two things these checks used to assert. They now assert that absence, and
+        // that a failed NGX/flow stage leaves a legacy instance alone (it runs as SMAA,
+        // which needs neither).
         EnhancementSettings before;before.nr=before.sr=false;
         before.antiAlias.enabled=true;before.antiAlias.method=AntiAliasMethod::Dlaa;before.antiAlias.quality=0;
         auto after=before;after.dlssSrModel=1;
-        check(requiresGraphRebuild(before,after),"DLAA: model edits rebuild even when SR is disabled");
+        check(!requiresGraphRebuild(before,after),"DLAA: a legacy instance no longer rebuilds on a DLSS SR model edit");
         after=before;after.flow=FlowQuality::Quality;
-        check(!(before.activeVideoSettings()==after.activeVideoSettings()),"DLAA: flow tuning stays active with no other flow consumer");
-        before.antiAlias.enabled=false;after=before;after.dlssSrModel=1;
-        check(!requiresGraphRebuild(before,after),"DLAA: disabled instance does not activate the model");
-        for(auto failure:{FailedBackend::Dlaa,FailedBackend::NgxCore,FailedBackend::OpticalFlow}){
+        check(before.activeVideoSettings()==after.activeVideoSettings(),"DLAA: flow tuning is reset, a legacy instance needs no motion");
+        for(auto failure:{FailedBackend::NgxCore,FailedBackend::OpticalFlow}){
             auto failed=before;
-            failed.antiAlias.enabled=true;
             failed.additionalAntiAliasCount=1;failed.additionalAntiAlias[0].enabled=true;
-            check(disableFailedBackend(failed,failure)&&!failed.usesDlaa()&&failed.additionalAntiAlias[0].enabled,
-                  "DLAA: recovery removes the failed consumer and leaves spatial anti-aliasing enabled");
+            check(disableFailedBackend(failed,failure)&&failed.antiAlias.enabled&&failed.additionalAntiAlias[0].enabled,
+                  "DLAA: a failed NGX or flow stage leaves a legacy instance enabled (it stages as SMAA)");
         }
     }
     {
