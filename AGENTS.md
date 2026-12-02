@@ -1,18 +1,60 @@
-# fps-gen project rules
+# fps-gen: instructions for coding agents
 
-This repository is being narrowed to a Windows desktop application that takes live video from a capture card and generates intermediate frames using AMD GPU technology.
+## Product intent
 
-## Product scope
+This repository is being narrowed from a general capture, enhancement, streaming, and playback application to **fps-gen**: a Windows program that takes live video from a capture card, generates intermediate frames using AMD GPU technology, and presents the result.
 
-- Keep the capture input, frame timing, AMD frame-generation backend, required D3D12/Qt runtime, and focused controls needed to run them.
-- Remove nonessential product features, including alternate vendor-specific frame-generation paths, remote-play clients, recording/editing/streaming, unrelated overlays, and their UI and packaging.
-- Preserve upstream technical components and licenses only when the reduced application still needs them.
-- Do not claim a backend or hardware combination works until its build and runtime have been verified.
+The intended path is:
 
-## Changes
+```text
+HDMI source → capture card → Windows capture input → cadence/frame preparation
+            → AMD motion estimation and frame generation → Direct3D 12 display
+```
 
-- Keep user-facing name, links, installer names, and output artifacts under `fps-gen`.
-- Keep internal `veyra` identifiers only where they are engine interfaces required by retained technical code.
-- Retain `LICENSE` and `THIRD_PARTY_NOTICES.md` and update notices when files or dependencies are removed.
-- Keep README and development notes focused on the reduced product.
-- Do not commit SDKs, runtime DLLs, model weights, credentials, or build outputs.
+Keep only code and dependencies required for capture, frame timing, AMD frame generation/motion estimation, D3D12 presentation, and a small Qt/QML control interface. Keep a no-flow fallback if an optional AMD SDK component is unavailable. Remove product features and backends outside this path, including NVIDIA Optical Flow, DLSS/NGX, Reflex/low-latency, NVIDIA VRR, NVIDIA-specific overlays, crosshair/subtitle hold, Remote Play/Moonlight/Xbox clients, recording/editing, streaming/OBS, and general-purpose enhancement.
+
+This is the desired scope, **not a statement that the cleanup or hardware validation is complete**. Check the code and build configuration before describing a feature as removed or supported.
+
+## Repository and Git
+
+- The active working repository is `C:\Users\SNUS\Documents\fps-gen-main`.
+- `origin` is `https://github.com/xoxxooo/fps-gen.git`; the integration baseline is `origin/main`.
+- Continue work in this existing working directory. Do not make a separate clone or replace this directory.
+- Work on `codex/fps-gen-amd-scope` and push updates to that branch. Do not force-push, merge to `main`, or publish a release unless the user asks.
+- At the start of each task, inspect `git status --short --branch`, current branch, remotes, and recent commits. Preserve changes already present in the working tree; never reset/clean the tree to make a task easier.
+- Keep commits scoped and descriptive. Do not include generated SDK/runtime files, build output, credentials, or logs by accident. Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` accurate for retained components.
+
+### Known state at the time these instructions were written
+
+- Working branch: `codex/fps-gen-amd-scope`, tracking `origin/codex/fps-gen-amd-scope`.
+- Branch base: `a1d90337` (`origin/main`). Latest pushed cleanup commit: `ffea75b7` (`Begin fps-gen AMD capture scope cleanup`).
+- The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
+- The product code, QML, CI workflow, installer, and dependency graph still contain legacy PushFPS features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the first commit as the finished product.
+- `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
+- `aqtinstall.log` is an untracked local installation log. Do not commit it.
+- No build or test has been run for the cleanup branch.
+
+## Architecture map
+
+- `CMakeLists.txt`: dependency selection, shader compilation, engine libraries, QML application, packaging metadata, and many legacy test targets. Audit every transitive link and generated-artifact reference when removing a backend.
+- `src/source/` and `include/veyra/source/`: Windows capture devices, source negotiation, and frame ingestion. Preserve the capture-card path and the timestamp/format handling it relies on.
+- `src/pipeline/` and `include/veyra/pipeline/`: frame preparation, optical-flow guidance, D3D12 passes, and frame-generation graph. Trace all references before deleting a pass or shader.
+- AMD-related implementation currently includes `src/pipeline/AmfFrcBackend.cpp`, `src/guidance/AmdOpticalFlow.cpp`, and FidelityFX SDK integration in `CMakeLists.txt`. Verify whether each is the intended AMD path before keeping it.
+- `src/engine/` and `include/veyra/engine/`: session and presentation orchestration. Keep only the real-time capture-to-display path needed by fps-gen.
+- `src/gfx/`: D3D12 device, queue, resource, and presentation support. Retain the pieces used by the AMD graph and display output.
+- `apps/veyra-qml/`, `src/ui/`, and `qml/Veyra/`: existing application entry point, bridge, and full legacy interface. The UI currently exposes many unrelated features; reduce it rather than merely hiding settings in documentation.
+- `src/ngx/`, NVIDIA-related code, `src/remoteplay/`, `src/moonlight/`, `src/xbox/`, `src/virtualcam/`, recording/streaming/export code, and their UI/package/test assets are candidates for removal only after their references and required transitive dependencies are understood.
+- `third_party/`, `licenses/`, `THIRD_PARTY_NOTICES.md`, and `vcpkg.json`: upstream code and dependency/licensing records. Remove dependencies and notices together; do not delete licenses for retained code.
+
+Internal `veyra` namespaces, CMake targets, or `qml/Veyra` module names may remain temporarily when they identify the retained upstream engine implementation. Do not perform blind global renames that break ABI, QML imports, tests, or licensing attribution. User-visible names, executable/package names, repository links, and maintained documentation should say `fps-gen`.
+
+## Cleanup method
+
+1. Trace a candidate feature from UI/API to CMake target, engine/pipeline code, shaders, packaging, CI, tests, and notices.
+2. Remove the whole feature path coherently, including dead options and download steps; do not leave a workflow that still fetches proprietary SDKs or expects old artifacts.
+3. Keep the capture input, real frame cadence/timestamps, bounded queues, GPU resource lifetime, AMD runtime detection, and display presentation contracts intact.
+4. Preserve useful technical tests for the retained path. Remove or disable tests only when their production feature is removed.
+5. Update README, `docs/ARCHITECTURE.md`, this file, CI, and third-party notices to match the actual code.
+6. Do not claim AMD performance, image quality, driver compatibility, or a successful clean build without corresponding verification. The user has requested cleanup/push; no hardware claim is implied.
+
+The user asked for the result to be pushed to their GitHub repository. Push completed changes to the existing feature branch above, with reviewable commits. Keep `main` untouched.
