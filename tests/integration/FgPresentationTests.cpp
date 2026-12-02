@@ -51,7 +51,7 @@ int wmain(int argc,wchar_t** argv){
             desc.enableNr=desc.enableSr=desc.enableFg=false;desc.rgbInput=true;desc.runtimeAbsPath=runtimePath.wstring();
             ok=graph.initialize(desc)&&presenter.open(ctx,window,graph)&&graph.createViews();
             engine::PresentationSettings requested;requested.fullscreen=full;requested.enabled=lowQueue;requested.display=mode;
-            std::wstring text;const auto applied=presenter.configurePresentation(ctx,requested,false,text);
+            std::wstring text;const auto applied=presenter.configurePresentation(ctx,requested,text);
             ok=ok&&applied.display==mode&&applied.enabled==lowQueue;
             const auto beforeSubmitted=presenter.submittedCount();
             std::cout<<"DISPLAY_SYNC_BEGIN full="<<full<<" lowQueue="<<lowQueue<<" mode="<<unsigned(mode)<<std::endl;
@@ -84,7 +84,7 @@ int wmain(int argc,wchar_t** argv){
         desc.enableNr=desc.enableSr=false;desc.enableFg=desc.rgbInput=true;desc.fgMultiplier=multiplier;
         desc.runtimeAbsPath=runtimePath.wstring();
         ok=graph.initialize(desc)&&presenter.open(ctx,window,graph)&&graph.createViews();
-        if(ok){engine::PresentationSettings requested;std::wstring text;presenter.configurePresentation(ctx,requested,true,text);ShowWindow(window,SW_SHOWNOACTIVATE);}
+        if(ok){engine::PresentationSettings requested;std::wstring text;presenter.configurePresentation(ctx,requested,text);ShowWindow(window,SW_SHOWNOACTIVATE);}
         if(ok&&cycle==1){
             // A producer allocator stall must not be reported as private
             // presentation-ring service. Release the GPU wait from the CPU.

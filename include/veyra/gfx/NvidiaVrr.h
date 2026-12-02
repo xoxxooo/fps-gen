@@ -16,8 +16,7 @@ namespace veyra::gfx {
 // Minimal ABI declarations checked against NVIDIA/nvapi public interfaces
 // (nvapi_interface.h function IDs, NV_GET_VRR_INFO_V1 and
 // NV_MONITOR_CAPABILITIES_V1 layouts), MIT; same source and loading rules as
-// ReflexSession: System32 nvapi64.dll only, pinned for the life of the
-// process. No SDK header or runtime is distributed.
+// System32 nvapi64.dll only. No SDK header or runtime is distributed.
 struct VrrState {
     bool known=false;      // NVIDIA driver answered for this monitor
     bool possible=false;   // VRR mode is possible on the display (bIsVRRPossible)

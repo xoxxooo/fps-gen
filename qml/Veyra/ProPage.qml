@@ -2396,9 +2396,7 @@ VPage {
                                 }
                                 DedupModeRow { id: dedupRow; backend: veyra; namePrefix: "list" }
                             }
-                            NvidiaLowLatencyEditor { namePrefix: "list" }
                             VRow {
-                                visible: !veyra.nvidiaLowLatencyAvailable
                                 label: qsTr("低延迟队列")
                                 hint: qsTr("减少处理排队")
                                 VSwitch {

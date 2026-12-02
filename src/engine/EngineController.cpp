@@ -1301,7 +1301,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
             std::atomic<uint64_t> presentationGeneration{0};
             std::unique_ptr<LiveGpuScheduler> liveScheduler;
             struct CompletionWatch {
-                uint64_t reflexFrame=0;
                 int64_t captureArrival=0;
                 int64_t phaseAnchor=0;
                 uint64_t presentationGeneration=0;
@@ -1501,13 +1500,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 // confirmation); a change re-applies.
                 const bool vrrChanged=presenter.vrrSync()!=VideoPresenter::vrrSyncWanted(requested,presenter.displayVrr());
                 if(revision==pacingRevision&&presenterGeneration==presenter.generation()&&!vrrChanged&&!capRefreshChanged){
-                    // Reflex dropped out at runtime: the queue-depth part of the
-                    // low-latency setting stays, so only the status line changes.
-                    if(presentationEffective.nvidiaLowLatency!=NvidiaLowLatency::Off&&!presenter.reflexActive()&&presenter.reflexFailed()){
-                        presentationEffective.nvidiaLowLatency=NvidiaLowLatency::Off;
-                        std::lock_guard lock(mutex_);snapshot_.presentationEffective=presentationEffective;snapshot_.presentationStatus=presenter.reflexDisablePending()?L"英伟达低延迟调用及撤销失败；请关闭视频后重试":
-                            presenter.reflexStalled()?L"英伟达低延迟：驱动每帧等待过长，本次播放已关闭；当前使用低排队":L"英伟达低延迟调用失败，当前使用低排队；详见日志";
-                    }
                     if(presentationPaced&&!presenter.pacingActive()){
                         // The sink already stopped waiting; reconfiguring would arm it again.
                         presentationPaced=false;cadence.reset();
@@ -1515,9 +1507,9 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     }
                     return;
                 }
-                if(isImage){requested.enabled=false;requested.nvidiaLowLatency=NvidiaLowLatency::Off;}
+                if(isImage)requested.enabled=false;
                 std::wstring message;
-                presentationEffective=presenter.configurePresentation(ctx,requested,options.fg,message);
+                presentationEffective=presenter.configurePresentation(ctx,requested,message);
                 presentationPaced=presenter.pacingActive()&&!legacyVsyncQueue;
                 pacingRevision=revision;presenterGeneration=presenter.generation();pacingRefreshHz=refreshHz;cadence.reset();
                 {std::lock_guard lock(mutex_);snapshot_.presentationEffective=presentationEffective;snapshot_.presentationRevision=revision;snapshot_.presentationStatus=message;snapshot_.presentationProviderOwned=presenter.providerOwnedPresentation();}
@@ -2230,7 +2222,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     if(xb)xb->videoReset();
 #endif
 }
-                    presenter.cancelReflexInput();
                     if(audioStarted)audioPipe.setPaused(true);wasPaused=true;
                     // The real frame is the batch's last, or with PushFlow 2's Predict its first.
                     const auto* shownReal=hasOutput&&out.batch.count?&out.batch.frames[out.fgPredict?0:out.batch.count-1]:nullptr;
@@ -2342,11 +2333,8 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                         nrReuseLogAt=now+100000000;
                     }
                 }
-                // Wait before selecting the latest sample, not after enhancement.
-                // A driver Sleep beyond this (once per accepted live source; the GPU
-                // already finished the last one here) is a stall, see ReflexSession.
-                const auto reflexStallUs=isCapture?uint64_t(std::max(6000.0,0.6e6/std::clamp(activeSource->info().averageFps,10.0,500.0))):0;
-                if(!presenter.beginSourceInput(reflexStallUs)){status(L"XeSS input timing failed",true);break;}
+                // Begin provider-specific timing before selecting the latest input sample.
+                if(!presenter.beginSourceInput()){status(L"XeSS input timing failed",true);break;}
                 const auto decodeStart=Clock::now();
                 loopTrace.mark("controlAndSchedule");
                 if(injectSourceGap&&frames>=12){
@@ -2957,7 +2945,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                 // exercises missed deadlines and recovery without changing
                 // settings/history or inventing GPU execution timestamps.
                 wchar_t testWork[16]{};
-                const auto currentReflexFrame=(!paused_&&!isImage)?presenter.beginReflex():0;
                 if(!isImage&&GetEnvironmentVariableW(L"VEYRA_TEST_VIDEO_WORK_MS",testWork,16))std::this_thread::sleep_for(std::chrono::milliseconds(std::clamp(_wtoi(testWork),0,150)));
                 loopTrace.mark("prepare");
                 if(!presenter.beginSourceProcessing()){status(L"XeSS processing timing failed",true);break;}
@@ -2968,7 +2955,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     // The first checkpoint: a frame due before the graph's first one.
                     if(!historyReset)presentDuringProcess();
                     processed=!injectedReject&&graph->process(frame,pts,historyReset,out,pkt.sequence,&pkt.colorInfo,&pkt.hardwareSurface,comparisonMode_!=0||recordings_.wantsRawFrames(),admitFg,previewFgMultiplier,(paused_||isImage)&&transaction,presentDuringProcess,pkt.doviEl,&pkt.doviP7);}
-                    presenter.endReflex(currentReflexFrame);
                     processSlotWaitMs=ring.cpuWaitMilliseconds()-processWaitMsBase;
                 }
                 loopTrace.mark("graphSubmit");
@@ -3156,7 +3142,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                     watch->captureArrival=captureArrival;watch->presentationGeneration=jobGeneration;
                     // Learn enough phase for early content-clock deadlines on late capture slots.
                     watch->phaseAnchor=smoothContentAnchor?presentAnchorFor(out.batch.b100ns):captureArrival;
-                    watch->reflexFrame=currentReflexFrame;
                     pendingCompletions.push_back(watch);
                     if(physicalCapture&&gpuReadyEvent.handle)for(unsigned i=0;i<out.batch.count;++i){
                         const auto& lease=out.batch.frames[i].lease;
@@ -3308,7 +3293,6 @@ void EngineController::run(HWND window,std::wstring path,PlayerOptions options,s
                             const double entryDeviation=deviationValid?nowMs()-itemPtsMs:0;
                             const auto presentBeginHost=host100ns();
                             const auto begin=Clock::now();const auto before=presenter.submittedCount();
-                            presenter.reflexFrame(watch->reflexFrame);
                             presenter.observeHdrCoverage(hdrCoverageObserved_.load());
                             // PushFlow 2's Dual: what recordings and streams take in place of the frame shown
                             // (the real frame before this one; the true in-between frame for the first forecast).

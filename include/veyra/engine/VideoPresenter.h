@@ -8,7 +8,6 @@
 #include "veyra/engine/PreviewView.h"
 #include "veyra/engine/HdrOutputTuning.h"
 #include "veyra/gfx/CommandSlotRing.h"
-#include "veyra/gfx/ReflexSession.h"
 #include "veyra/gfx/NvidiaVrr.h"
 #include "veyra/engine/PresentationSettings.h"
 #include "veyra/engine/PresentCapture.h"
@@ -46,9 +45,7 @@ public:
     // 2026-09-22 (X3): the provider then estimated its period from the
     // longer hand-off intervals and the source rate fell 51 -> 24/s at 44%
     // GPU. The synchronous call stays; see FG_INDEPENDENT_REPAIR_EXECUTION.
-    // stallUs > 0: a live source; a driver low-latency Sleep longer than this,
-    // repeatedly, ends NVIDIA Low Latency for the session (ReflexSession).
-    bool beginSourceInput(uint64_t stallUs=0);
+    bool beginSourceInput();
     bool beginSourceProcessing();
     void sourceProcessed(pipeline::FrameIdentity);
     // Custom: Dolby Vision level-1 brightness of the source frame that is about
@@ -57,14 +54,10 @@ public:
     // the follow path from changing anything.
     void setFrameDovi(const pipeline::DoviFrameInfo& d){latestDovi_=d;}
     const pipeline::DoviFrameInfo& frameDovi() const {return latestDovi_;}
-    PresentationSettings configurePresentation(gfx::D3D12DeviceContext&,PresentationSettings,bool fg,std::wstring& status);
+    PresentationSettings configurePresentation(gfx::D3D12DeviceContext&,PresentationSettings,std::wstring& status);
     bool presentationReady(){return sink_.presentationReady();}
     gfx::PresentSink::RefreshGrid refreshGrid()const{return sink_.refreshGrid();}
     bool waitPresentationReady(unsigned ms){return sink_.waitPresentationReady(ms);}
-    uint64_t beginReflex(){const auto id=reflexInputFrame_;reflexInputFrame_=0;reflex_.renderStart(id);return id;}
-    void endReflex(uint64_t id){reflex_.renderEnd(id);}
-    void cancelReflexInput(){if(reflexInputFrame_)reflex_.mark(reflexInputFrame_,1);reflexInputFrame_=0;}
-    void reflexFrame(uint64_t id){reflexFrame_=id;}
     // True while XeSS owns Present: the low-latency queue and the output
     // cap cannot reach provider-generated frames, so the UI greys them out.
     bool providerOwnedPresentation()const{return providerOwnedPresentation_;}
@@ -72,10 +65,6 @@ public:
     // fence wait. XeSS shares the graph ring and must not re-enter it.
     bool independentQueue()const{return presentationQueue_!=nullptr;}
 
-    bool reflexActive()const{return reflex_.active();}
-    bool reflexDisablePending()const{return reflex_.disablePending();}
-    bool reflexFailed()const{return reflex_.failed();}
-    bool reflexStalled()const{return reflex_.stalled();}
     // Host time (steady clock, 100 ns) of the last swap-chain Present call, taken
     // just before it as RTSS and PresentMon do: the 1% low counts these, not
     // returns, whose spacing also carries the call's own 0.2-0.6 ms jitter.
@@ -139,8 +128,7 @@ private:
     gfx::PresentSink::DisplayPeakInfo hdrPeakInfo_{};
     std::chrono::steady_clock::time_point metadataAttempt_{};
     DXGI_HDR_METADATA_HDR10 lastMetadata_{};
-    gfx::ReflexSession reflex_;
-    uint64_t reflexFrame_=0,reflexInputFrame_=0,generation_=0;
+    uint64_t generation_=0;
     int64_t lastPresentCallHost100ns_=0;
     bool providerOwnedPresentation_=false;
     PresentCapture* capture_=nullptr;

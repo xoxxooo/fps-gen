@@ -65,7 +65,7 @@ int wmain(int argc,wchar_t** argv){
         presentation.display=engine::DisplaySync::Tearing;
         presentation.hdrFgCompatibility=round%4>=2;
         std::wstring notice;
-        const auto effective=presenter.configurePresentation(ctx,presentation,true,notice);
+        const auto effective=presenter.configurePresentation(ctx,presentation,notice);
         ok=ok&&effective.hdrFgCompatibility==presentation.hdrFgCompatibility;
         if(!held)held=presenter.swapChainForTest();
         const bool same=held&&held.Get()==presenter.swapChainForTest().Get();ok=ok&&same;

@@ -12,7 +12,7 @@ import "PushKbm.js" as Kbm
 
 // PushFPS quick setup: the choices most console players make, above the detailed
 // controls. Every control here only sets existing settings (frame generation on/off,
-// multiplier, output cap, NR layers, NVIDIA low latency, display sync), so Professional mode always
+// multiplier, output cap, NR layers, display sync), so Professional mode always
 // shows exactly what was chosen and nothing here adds engine state.
 VGroup {
     id: quick
@@ -51,39 +51,35 @@ VGroup {
         return Math.abs(ratio - Math.round(ratio)) > 0.05
     }
     // One-tap lowest latency (row pushfps-lowest-latency): only switches that cut waiting without
-    // touching the picture: the one-frame present queue (NVIDIA low latency on NVIDIA, the low
-    // queue elsewhere), fullscreen on connect (a fullscreen window skips the desktop compositor's
+    // touching the picture: the one-frame present queue, fullscreen on connect (a fullscreen window skips the desktop compositor's
     // extra refresh), and on a G-SYNC/FreeSync screen smooth frame pacing with variable refresh
     // (no tearing, no skipped frames, almost no wait below the refresh rate). Frame generation,
     // AI enhancement, HUD lock and pacing repair stay as they are. Turning it off restores what
     // was set before (preference pushLowestLatency: the saved values as JSON).
     readonly property bool vrrCapable: Number(veyra.vrrState || 0) >= 2
-    readonly property bool lowestLatency: (veyra.nvidiaLowLatencyAvailable === true ? Number(veyra.nvidiaLowLatency || 0) > 0 : veyra.fgLowQueue === true)
+    readonly property bool lowestLatency: veyra.fgLowQueue === true
         && veyra.preferences.pushAutoFullscreen === true
         && (!quick.vrrCapable || (quick.smoothPacing && veyra.variableRefresh === true))
     function setLowestLatency(on) {
-        const nvidia = veyra.nvidiaLowLatencyAvailable === true
         if (on) {
             veyra.setPreference("pushLowestLatency", JSON.stringify({
-                nvidia: Number(veyra.nvidiaLowLatency || 0), queue: veyra.fgLowQueue === true,
+                queue: veyra.fgLowQueue === true,
                 fullscreen: veyra.preferences.pushAutoFullscreen === true, display: veyra.displaySync,
                 vrr: veyra.variableRefresh === true, rate: veyra.outputRateMode }))
-            if (nvidia) veyra.nvidiaLowLatency = 1
-            else veyra.fgLowQueue = true
+            veyra.fgLowQueue = true
             veyra.setPreference("pushAutoFullscreen", true)
             if (quick.vrrCapable) quick.setSmoothPacing(true)
             // Full screen on connect only acts at the next connection; with a picture playing the
             // window goes full screen now (Main.qml leaves it alone when it already is), or the
             // switch seems to do nothing (a report after 4.5.0).
             if (veyra.running === true) veyra.navigate("fullscreen")
-            veyra.logUi("push-latency", "lowest latency on nvidia=" + nvidia + " vrr=" + quick.vrrCapable + " playing=" + (veyra.running === true))
+            veyra.logUi("push-latency", "lowest latency on vrr=" + quick.vrrCapable + " playing=" + (veyra.running === true))
             return
         }
         let saved = null
         try { saved = JSON.parse(String(veyra.preferences.pushLowestLatency || "")) } catch (e) { saved = null }
-        if (!saved || typeof saved !== "object") saved = { nvidia: 0, queue: false, fullscreen: false }
-        if (nvidia) veyra.nvidiaLowLatency = Number(saved.nvidia || 0) > 0 ? 1 : 0
-        else veyra.fgLowQueue = saved.queue === true
+        if (!saved || typeof saved !== "object") saved = { queue: false, fullscreen: false }
+        veyra.fgLowQueue = saved.queue === true
         veyra.setPreference("pushAutoFullscreen", saved.fullscreen === true)
         if (typeof saved.display === "number" && typeof saved.rate === "number") {
             veyra.displaySync = saved.display
@@ -598,7 +594,7 @@ VGroup {
     function snapshot() {
         const s = { fps: quick.baseFps, target: quick.currentTarget, enhance: veyra.nrAnyEnabled === true,
                  adaptive: veyra.fgAdaptive === true, pacing: veyra.pacingRepair === true, hudLock: veyra.hudLock === true,
-                 lowLatency: veyra.nvidiaLowLatencyAvailable === true && (veyra.nvidiaLowLatency ?? 0) > 0 }
+                 lowLatency: veyra.fgLowQueue === true }
         // The enhancement's look, when there is an enhancement layer to read it from.
         if (quick.lookLayer !== null) s.look = { tone: quick.lookTone, structure: quick.lookStructure, fine: quick.fineSnapshot() }
         // Crop and resize (PushCrop.js): the values while it is on, false while it is off.
@@ -644,7 +640,6 @@ VGroup {
             if (k === "enhance" && !quick.nrPossible) continue
             if (k === "adaptive" && !quick.adaptivePossible) continue
             if ((k === "pacing" || k === "hudLock") && !quick.ownTechPossible) continue
-            if (k === "lowLatency" && veyra.nvidiaLowLatencyAvailable !== true) continue
             out[k] = s[k]
         }
         return out
@@ -692,8 +687,7 @@ VGroup {
         }
         // The fine-tuning kept with the look (profiles saved before 3.2.2 have none: it stays as it is).
         if (s.look && typeof s.look === "object") quick.applyFine(s.look.fine)
-        if (veyra.nvidiaLowLatencyAvailable === true && typeof s.lowLatency === "boolean")
-            veyra.nvidiaLowLatency = s.lowLatency ? 1 : 0
+        if (typeof s.lowLatency === "boolean") veyra.fgLowQueue = s.lowLatency
         // Crop and resize: a profile saved with one sets it, one saved without switches it off (the
         // values stay), and a profile from before 3.2.6, which knows nothing of it, leaves it alone.
         if (s.crop === false) { if (quick.cropState.on) veyra.setPreference("pushCropOn", false) }
@@ -1053,7 +1047,6 @@ VGroup {
     // "needs an NVIDIA card", although the engine's own low queue (one frame waiting for the screen
     // instead of three) works on every card and was only reachable through "Lowest latency" above or
     // Professional mode. Now the row is that queue there. On NVIDIA nothing changes.
-    readonly property bool nvidiaLatency: veyra.nvidiaLowLatencyAvailable === true
 
     // --- the rows, in sections --------------------------------------------------------
     // Each section is a title and its rows (PushSection.qml). A section whose rows are all hidden takes no
@@ -1760,7 +1753,7 @@ VGroup {
         VRow {
             objectName: "pushfps-lowest-latency-row"
             label: qsTr("最低延迟")
-            help: qsTr("一键打开所有不影响画质的低延迟设置：显卡只排队一帧（NVIDIA 显卡用 NVIDIA 低延迟），连接后进入全屏（绕过桌面合成，少等一次刷新），屏幕支持 G-SYNC/FreeSync 时用可变刷新同步（不撕裂、不跳帧）。补帧、AI 增强、HUD 锁定和帧节奏修复保持不变。关闭后恢复之前的设置")
+            help: qsTr("一键打开所有不影响画质的低延迟设置：显卡只排队一帧，连接后进入全屏（绕过桌面合成，少等一次刷新），屏幕支持可变刷新时启用同步。补帧、AI 增强、HUD 锁定和帧节奏修复保持不变。关闭后恢复之前的设置")
             hint: quick.lowestLatencyHint
             VSwitch {
                 objectName: "pushfps-lowest-latency"
@@ -1771,17 +1764,13 @@ VGroup {
         VRow {
             objectName: "pushfps-low-latency-row"
             visible: !quick.shortForm
-            label: quick.nvidiaLatency ? qsTr("英伟达低延迟") : qsTr("低延迟队列")
-            help: quick.nvidiaLatency ? qsTr("减少在显卡里排队等待的画面，从按下按键到画面反应更快。只在 NVIDIA 显卡上可用")
-                                      : qsTr("只让一帧画面排队等待屏幕，而不是三帧：从按下按键到画面反应更快。任何显卡都能用")
-            hint: quick.nvidiaLatency ? qsTr("减少处理排队，降低输入延迟") : qsTr("减少排队等待屏幕的画面，降低输入延迟")
+            label: qsTr("低延迟队列")
+            help: qsTr("只让一帧画面排队等待屏幕，而不是三帧：从按下按键到画面反应更快。")
+            hint: qsTr("减少排队等待屏幕的画面，降低输入延迟")
             VSwitch {
                 objectName: "pushfps-low-latency"
-                checked: quick.nvidiaLatency ? (veyra.nvidiaLowLatency ?? 0) > 0 : veyra.fgLowQueue === true
-                onToggled: checked => {
-                    if (quick.nvidiaLatency) veyra.nvidiaLowLatency = checked ? 1 : 0
-                    else veyra.fgLowQueue = checked
-                }
+                checked: veyra.fgLowQueue === true
+                onToggled: checked => veyra.fgLowQueue = checked
             }
         }
         VRow {

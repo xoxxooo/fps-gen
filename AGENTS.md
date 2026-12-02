@@ -27,13 +27,14 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `main`, tracking `origin/main`.
-- Current pushed `main` baseline: `8925ccc7` (`Update fps-gen cleanup handoff after legacy removal`). It includes the earlier product-surface removals and AMD-backend migration notes. Continue directly on `main` and push completed work to `origin/main`.
+- Current pushed `main` baseline: `89bfc124` (`Remove NVIDIA driver profile setup`). It includes the earlier product-surface removals, AMD-backend migration notes, and removal of the per-application G-SYNC profile tool. Continue directly on `main` and push completed work to `origin/main`.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The Windows engine and QML still contain legacy product features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the work below as the finished product.
 - The separate Linux/macOS preview, OBS plugins, old website, installer/release packaging, portable build workflow, historical acceptance/performance scripts, PushFPS promo/screenshots, old build wrappers, and product-specific GitHub templates have been removed. The Windows build workflow and cross-branch model/translation/test workflows are removed pending a clean fps-gen build flow.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - The frame-generation picker now offers FSR 3.1, FSR 4 ML, and AMD FRC only. Persisted DLSS, XeSS, VFG, ANR, and PushFlow selections are routed to an AMD FSR fallback when hardware availability is reconciled. The legacy enum/backend implementations and their CMake dependencies have not yet been removed.
-- The per-application NVIDIA G-SYNC profile repair/check UI, controller, DRS ABI shim, tests, and translation entries are being removed as an isolated cleanup step. The separate display VRR capability query and presentation setting still exist and need review; do not describe all NVIDIA or VRR code as removed.
+- The per-application NVIDIA G-SYNC profile repair/check UI, controller, DRS ABI shim, tests, and translation entries have been removed. The separate display VRR query still combines NVAPI and AMD ADL and remains under review.
+- The native NVIDIA Reflex session, vendor low-latency preference and editor have been removed in the current cleanup set. The generic one-frame DXGI presentation queue remains.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
 - No build or test has been run for the cleanup branch.
@@ -41,7 +42,7 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ## Remaining high-priority work
 
 1. Make the actual executable path AMD capture → frame preparation → AMD frame generation → D3D12 presentation, with only source and frame-generation controls in the UI.
-2. Remove NGX/DLSS, NVIDIA Optical Flow, vendor VFG, Reflex, VRR, overlay/HUD-hold, Remote Play/Moonlight/Xbox, studio/streaming, recording/export, and unrelated enhancement code from the app build and source tree. Trace CMake links and C++ call sites before removing shared engine code. The current `veyra_engine` link line still includes `veyra_ngx`; `src/pipeline/EnhanceGraph.cpp` contains direct NGX, NVOF, and non-AMD feature paths.
+2. Remove NGX/DLSS, NVIDIA Optical Flow, vendor VFG, NVAPI display queries/VRR coupling, overlay/HUD-hold, Remote Play/Moonlight/Xbox, studio/streaming, recording/export, and unrelated enhancement code from the app build and source tree. Trace CMake links and C++ call sites before removing shared engine code. The current `veyra_engine` link line still includes `veyra_ngx`; `src/pipeline/EnhanceGraph.cpp` contains direct NGX, NVOF, and non-AMD feature paths.
 3. Reduce `qml/Veyra/Main.qml`, `qml/Veyra/qmldir`, and the Qt bridge to capture-card connection, AMD frame-generation settings, and output. `QmlPlayerBridge.h` exposes capture properties (`captureDevices`, format/rate/pixel options) and frame-generation settings; use the existing typed API rather than inventing parallel preference state.
 4. Replace the removed Windows build workflow with a minimal fps-gen configure/build flow only after the CMake graph no longer requires NVIDIA SDKs or old runtime packaging.
 5. Remove remaining obsolete QML, C++ bridge APIs, tests, and product assets only after tracing their retained references. Keep upstream attribution and required license notices.
@@ -63,6 +64,7 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 
 - The working tree includes a large removal of standalone legacy product surfaces and release/test automation. The old `scripts/build.ps1` and build workflows were tied to NVIDIA SDK discovery, Remote Play, installers, and PushFPS packages; they were removed. Do not invent a replacement build command until the CMake graph is independent of NGX/NVOF and old media/runtime packaging.
 - This pass removes the per-application NVIDIA G-SYNC profile tool as a whole: graphics ABI/implementation, Qt controller, QML rows and bridge property, remembered preference, tests, and generated catalog entries. Generic VRR monitoring remains for now.
+- This pass removes NVIDIA Reflex and the vendor-specific low-latency option end to end, including presenter hooks, serialized choice, Qt properties, QML editor, and dedicated tests. The generic low-queue setting remains; NVAPI monitor VRR is still present.
 - The local `src/ui/QmlPlayerBridge_p.h` change predates this pass and is intentionally uncommitted; preserve it. `aqtinstall.log` is local and must not be added.
 - No build or test was run during this cleanup pass.
 

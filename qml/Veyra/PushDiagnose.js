@@ -139,7 +139,7 @@ function findings(s) {
         out.push({ id: "latency-composed", level: "try" })
     // The short queue (NVIDIA's low latency, or PushFPS's low queue on other cards) is off.
     if (s.lowLatencyKnown === true && s.lowLatencyOn !== true)
-        out.push({ id: "latency-queue", level: "try", nvidia: s.nvidiaLatency === true })
+        out.push({ id: "latency-queue", level: "try" })
     // Frame Pacing Repair re-times frames, up to one capture refresh later.
     if (fgOn && s.pacingRepair === true) out.push({ id: "latency-pacing-repair", level: "try" })
     // Every frame waits for a refresh of a screen without a variable refresh rate, and the refreshes are far

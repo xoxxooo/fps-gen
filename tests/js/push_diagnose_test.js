@@ -146,7 +146,7 @@ t.same(ids(good()), [], 'a state from before 4.2.1 (no screen, no upscaling fiel
 t.same(ids(good({ displayPath: 0 })), ['latency-composed'], 'a picture the desktop composes is offered full screen')
 t.same([ids(good({ displayPath: 0, fullscreen: true })), ids(good({ displayPath: 1 })), ids(good({ displayPath: 2 })), ids(good({ displayPath: null })), ids(good({ displayPath: '' }))], [[], [], [], [], []],
        'not in full screen, not for an overlay or direct path, not for a path nobody reported')
-t.same(find(good({ lowLatencyKnown: true, lowLatencyOn: false, nvidiaLatency: true }), 'latency-queue'), { id: 'latency-queue', level: 'try', nvidia: true }, 'low latency off is offered on')
+t.same(find(good({ lowLatencyKnown: true, lowLatencyOn: false }), 'latency-queue'), { id: 'latency-queue', level: 'try' }, 'low latency off is offered on')
 t.same([ids(good({ lowLatencyKnown: true, lowLatencyOn: true })), ids(good({ lowLatencyKnown: false, lowLatencyOn: false }))], [[], []], 'not when it is on or not known')
 t.same(ids(good({ pacingRepair: true })), ['latency-pacing-repair'], 'Frame Pacing Repair on is named')
 t.same(ids(good({ pacingRepair: true, fgOn: false, generatedFps: null })).indexOf('latency-pacing-repair'), -1, 'not without frame generation')

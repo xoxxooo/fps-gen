@@ -417,15 +417,6 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         pr.hdrFgCompatibility = impl_->prefBool("hdrFgCompatibility", false);
         if (!saved.isEmpty()) {
             pr.enabled = saved.value(QStringLiteral("lowQueue")).toBool();
-            // Before NVIDIA-specific choices, the low queue meant On on NVIDIA.
-            const int savedLatency=saved.value(QStringLiteral("nvidiaLowLatency"),pr.enabled&&nvidiaLowLatencyAvailable()?1:0).toInt();
-            pr.nvidiaLowLatency=engine::savedNvidiaLowLatency(savedLatency);
-            if(savedLatency!=int(pr.nvidiaLowLatency)){
-                auto migrated=saved;migrated[QStringLiteral("nvidiaLowLatency")]=int(pr.nvidiaLowLatency);
-                impl_->prefs[QStringLiteral("presentation")]=migrated;
-                if(!impl_->savePrefs())veyra::log::warn("ui-prefs","retired NVIDIA latency mode migration not saved");
-            }
-            engine::syncNvidiaLowLatencyQueue(pr,nvidiaLowLatencyAvailable());
             pr.display = static_cast<engine::DisplaySync>(std::clamp(saved.value(QStringLiteral("display")).toInt(), 0, 2));
             pr.outputRate = static_cast<engine::OutputRateMode>(std::clamp(saved.value(QStringLiteral("outputRate")).toInt(), 0, 2));
             pr.customFps = std::clamp(saved.value(QStringLiteral("customFps"), 60.0).toDouble(), 1.0, 1000.0);
@@ -444,7 +435,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
                 pr.variableRefresh = true;
                 if (pr.outputRate == engine::OutputRateMode::Off) pr.outputRate = engine::OutputRateMode::FollowDisplay;
                 impl_->prefs[QStringLiteral("presentation")] = QVariantMap{
-                    {"lowQueue", pr.enabled}, {"nvidiaLowLatency", int(pr.nvidiaLowLatency)}, {"display", int(pr.display)},
+                    {"lowQueue", pr.enabled}, {"display", int(pr.display)},
                     {"outputRate", int(pr.outputRate)}, {"customFps", pr.customFps}, {"vrr", pr.variableRefresh}};
             }
             impl_->prefs[QStringLiteral("pushSmoothPacing")] = apply;
@@ -462,7 +453,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
                 pr.variableRefresh = true;
                 if (pr.outputRate == engine::OutputRateMode::Off) pr.outputRate = engine::OutputRateMode::FollowDisplay;
                 impl_->prefs[QStringLiteral("presentation")] = QVariantMap{
-                    {"lowQueue", pr.enabled}, {"nvidiaLowLatency", int(pr.nvidiaLowLatency)}, {"display", int(pr.display)},
+                    {"lowQueue", pr.enabled}, {"display", int(pr.display)},
                     {"outputRate", int(pr.outputRate)}, {"customFps", pr.customFps}, {"vrr", pr.variableRefresh}};
                 impl_->prefs[QStringLiteral("pushSmoothPacing")] = true;
             }

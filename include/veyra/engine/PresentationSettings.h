@@ -7,16 +7,11 @@ namespace veyra::engine {
 // any more: the three pacing "modes" measured identical on throughput,
 // per-second spread and media-clock deviation (2026-09-22, b13/pacing-ab),
 // because file playback already presents within 0.8 ms of media time.
-enum class PacingMode : unsigned { LowQueue, Even, Reflex };
+enum class PacingMode : unsigned { LowQueue, Even, LegacyMode2 };
 enum class DisplaySync : unsigned { Tearing, Vsync, Automatic };
 enum class OutputRateMode : unsigned { Off, FollowDisplay, Custom };
-enum class NvidiaLowLatency : unsigned { Off=0, On=1 };
-// Legacy value 2 selected On + Boost; keep the opt-in, but never enable Boost.
-constexpr NvidiaLowLatency savedNvidiaLowLatency(int value){return value==1||value==2?NvidiaLowLatency::On:NvidiaLowLatency::Off;}
 struct PresentationSettings {
     // Low-latency queue: DXGI maximum frame latency 1 instead of 3.
-    // Native NVIDIA Reflex is selected separately below. Reduces queueing,
-    // which cannot be measured on this machine - do not claim a figure for it.
     bool enabled=false;
     PacingMode mode=PacingMode::LowQueue;  // deprecated, see above
     DisplaySync display=DisplaySync::Automatic;
@@ -28,20 +23,9 @@ struct PresentationSettings {
     // 可变刷新 switch: where the monitor can run VRR, Automatic presents like
     // explicit Vsync (G-SYNC/FreeSync + V-SYNC, see presentationVsync below).
     bool variableRefresh=false;
-    NvidiaLowLatency nvidiaLowLatency=NvidiaLowLatency::Off;
     bool operator==(const PresentationSettings&) const = default;
-    bool valid()const{return unsigned(mode)<=2&&unsigned(display)<=2&&unsigned(outputRate)<=2&&unsigned(nvidiaLowLatency)<=1&&std::isfinite(customFps)&&customFps>=1.0&&customFps<=1000.0;}
+    bool valid()const{return unsigned(mode)<=2&&unsigned(display)<=2&&unsigned(outputRate)<=2&&std::isfinite(customFps)&&customFps>=1.0&&customFps<=1000.0;}
 };
-// Who owns the low queue in the interface: on an NVIDIA adapter the two
-// NVIDIA states (开 implies it, 关 clears it); on another adapter the
-// plain low-queue switch, and the NVIDIA choice is only kept for the next
-// NVIDIA session. Returns whether `enabled` had to change (review 2026-10-29:
-// a kept NVIDIA choice used to force the queue on an AMD compute GPU for good).
-constexpr bool syncNvidiaLowLatencyQueue(PresentationSettings& p,bool nvidiaAdapter){
-    const bool queue=p.nvidiaLowLatency!=NvidiaLowLatency::Off;
-    if(!nvidiaAdapter||p.enabled==queue)return false;
-    p.enabled=queue;return true;
-}
 // Automatic never waits for vertical sync and never requests tearing: a
 // flip-model Present(0, 0) replaces a frame that has not been shown yet at the
 // next refresh, so the newest finished frame is the one shown and nothing

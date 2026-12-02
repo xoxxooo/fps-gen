@@ -1518,7 +1518,7 @@ case WM_CREATE:{window=h;font=makeFont(h);items.clear();displayedBackendWarning.
     }
     setText(item(1103),L"光流与补帧");
     // Three independent controls. The old mode selector (low queue / even /
-    // Reflex) was removed: all three measured identical (2026-09-22).
+    // The old pacing mode labels were removed: all three measured identical (2026-09-22).
     add(L"BUTTON",L"低延迟队列（减少排队；本机无法验收）",240,BS_AUTOCHECKBOX|WS_TABSTOP,1,12,550,-1,32);
     combo(242,1,590,{L"显示同步：允许撕裂",L"显示同步：垂直同步",L"显示同步：自动"});
     combo(246,1,872,{L"HDR 输出：HDR10（默认；补帧固定）",L"HDR 输出：scRGB 浮点"});

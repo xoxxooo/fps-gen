@@ -59,7 +59,7 @@ static bool hdrCopyPresentation(veyra::gfx::D3D12DeviceContext& ctx,veyra::gfx::
         const bool overridden=GetEnvironmentVariableW(L"VEYRA_TEST_HDR_PRESENT_COPY",nullptr,0)>0;
         const auto applyCompatibility=[&](bool enabled){
             requested.hdrFgCompatibility=enabled;
-            const auto effective=presenter.configurePresentation(ctx,requested,desc.enableFg,text);
+            const auto effective=presenter.configurePresentation(ctx,requested,text);
             return overridden||effective.hdrFgCompatibility==(enabled&&desc.enableFg);
         };
         ok=applyCompatibility(false)&&ok;

@@ -837,32 +837,16 @@ This runtime retains the NVIDIA RTX Video SDK license; it is not relicensed unde
 Veyra's GPL. SDK/license and runtime remain external. This change does not publish
 or grant redistribution of a new runtime pack.
 
-## NVAPI Reflex ABI reference (2026-09-18)
+## NVAPI display VRR ABI reference (2026-10-14)
 
 Source: https://github.com/NVIDIA/nvapi/tree/87dca625e83fd89a983e19b904e5f3a580da90d2
 (`nvapi.h`, `nvapi_interface.h`, `nvapi_lite_common.h`), MIT.
-`include/veyra/gfx/ReflexSession.h` contains minimal renamed ABI declarations for
-SetSleepMode v1 and SetLatencyMarker v1, and QueryInterface IDs for initialization,
-sleep and markers. Adaptations: independent RAII device lifetime,
-absolute system-driver loading, return-code logging, successful call counts and
-explicit disable. No complete SDK header or NVIDIA runtime is committed or bundled.
-The driver is supplied by Windows/NVIDIA. Frame markers delimit Veyra enhancement
-and presentation, not game input or physical display latency. Generated-frame
-Reflex integration was initially disabled with generated frames. The 2026-10-28
-extension adds Boost, out-of-band marker types and the public
-NotifyOutOfBandCommandQueue ID from the same fixed NVAPI source. Source-frame Sleep/markers and out-of-band presentation are separated;
-generated frames never create another simulation or Sleep. XeSS keeps its own
-presentation owner. NVIDIA Streamline's public `sl.chi/d3d12.cpp` is an API-use
-reference only; Streamline is not linked, loaded or bundled.
-
-`include/veyra/gfx/NvidiaVrr.h` (2026-10-14) adds, from the same interface
-files, the QueryInterface IDs of NvAPI_DISP_GetDisplayIdByDisplayName,
+`include/veyra/gfx/NvidiaVrr.h` adds the QueryInterface IDs of NvAPI_DISP_GetDisplayIdByDisplayName,
 NvAPI_Disp_GetVRRInfo and NvAPI_DISP_GetMonitorCapabilities and renamed
 NV_GET_VRR_INFO_V1 and NV_MONITOR_CAPABILITIES_V1 (generic capability bits)
 layouts (checked against the commit above). It only reads the monitor's
 variable-refresh support and state, for diagnostics and to enable the 可变刷新
-switch; this monitor query never changes driver settings. Same loading rules and the same
-license as above.
+switch; this monitor query never changes driver settings. No complete SDK header or runtime is distributed.
 
 `include/veyra/gfx/PushAmdAdl.h` (2026-11-24) asks the AMD driver whether a
 display has AMD FreeSync and whether it is switched on, for displays NVAPI does not

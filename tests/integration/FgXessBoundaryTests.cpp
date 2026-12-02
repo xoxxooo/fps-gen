@@ -229,7 +229,7 @@ int wmain(int argc,wchar_t** argv){
     engine::VideoPresenter presenter;
     if(!graph.initialize(gd)||!presenter.open(ctx,window,graph)||!graph.createViews()){std::cerr<<"graph/presenter open failed"<<std::endl;return 2;}
     if(!presenter.xessActive()){std::cerr<<"XeSS presenter not active"<<std::endl;return 2;}
-    {engine::PresentationSettings requested;std::wstring text;presenter.configurePresentation(ctx,requested,true,text);}
+    {engine::PresentationSettings requested;std::wstring text;presenter.configurePresentation(ctx,requested,text);}
     // Desktop duplication of the primary output (the window covers it exactly).
     ComPtr<IDXGIFactory1> factory;if(FAILED(CreateDXGIFactory1(IID_PPV_ARGS(&factory))))return 2;
     ComPtr<IDXGIAdapter1> adapter;ComPtr<IDXGIOutput> output;

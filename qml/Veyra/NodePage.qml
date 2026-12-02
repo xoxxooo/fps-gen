@@ -1705,7 +1705,6 @@ VPage {
                     hint: qsTr("帧同步 · 默认关闭")
                     VSwitch { checked: veyra.fgStrict; onToggled: checked => veyra.fgStrict = checked }
                 }
-                NvidiaLowLatencyEditor { namePrefix: "node" }
                 VRow {
                     objectName: "node-fg-auto-multiplier"
                     label: qsTr("自动选择倍率")
@@ -1720,7 +1719,6 @@ VPage {
                     }
                 }
                 VRow {
-                    visible: !veyra.nvidiaLowLatencyAvailable
                     label: qsTr("低延迟队列")
                     hint: qsTr("减少处理排队")
                     VSwitch { checked: veyra.fgLowQueue; onToggled: checked => veyra.fgLowQueue = checked }

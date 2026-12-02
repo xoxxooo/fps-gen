@@ -113,8 +113,6 @@ QtObject {
     property string statusText: ""
     property var appliedCrop: ({})
     // Off by default, as before these existed: only the low latency test turns them on.
-    property bool nvidiaLowLatencyAvailable: false
-    property int nvidiaLowLatency: 0
     property bool fgLowQueue: false
     property int vrrState: 0
     property bool vrrAmd: false
@@ -566,8 +564,6 @@ QtObject {
             QStringLiteral("qml/Veyra/Ps5SourceDialog.qml"))), "VeyraTest", 1, 0, "Ps5SourceDialog");
         qmlRegisterType(QUrl::fromLocalFile(QDir(QCoreApplication::applicationDirPath()).filePath(
             QStringLiteral("qml/Veyra/ExportPage.qml"))), "VeyraTest", 1, 0, "ExportPage");
-        qmlRegisterType(QUrl::fromLocalFile(QDir(QCoreApplication::applicationDirPath()).filePath(
-            QStringLiteral("qml/Veyra/NvidiaLowLatencyEditor.qml"))), "VeyraTest", 1, 0, "NvidiaLowLatencyEditor");
     }
 };
 

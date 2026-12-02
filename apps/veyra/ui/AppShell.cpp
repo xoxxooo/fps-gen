@@ -73,7 +73,7 @@ HWND inspector=nullptr,metricLabel=nullptr,tooltips=nullptr,diagnosticPanel=null
 veyra::engine::EnhancementSettings jobExpected;uint64_t masterPendingRevision=0,masterPendingSession=0;bool masterPreviousEnabled=true;
 std::wstring smokeView;bool smokeViewApplied=false;
 // Smoke-only presentation override so frame pacing can be A/B tested from the
-// command line (--smoke-pacing off|lowqueue|even|reflex [--smoke-pacing-vsync]).
+// command line (--smoke-pacing off|lowqueue|even [--smoke-pacing-vsync]).
 std::wstring smokePacing,smokeOutputCap;bool smokePacingVsync=false,smokePacingApplied=false;
 std::wstring smokeDualOutput;bool smokeEmpty=false;DWORD modeGdiStart=0,modeHandlesStart=0;SIZE_T modePrivateStart=0;
 bool smokeDual=false,smokeDualPause=false,smokeMaster=false,smokeMasterReject=false,smokeAudio=false,smokeJob=false,smokeJobCancel=false,smokeJobExit=false,smokeColor=false;int dualStep=0,masterStep=0,audioStep=0,jobStep=0,colorStep=0;double pausedPosition=-1,jobPosition=0;uint64_t pausedFrames=0;ULONGLONG jobPauseTick=0;HANDLE workerMapping=nullptr;

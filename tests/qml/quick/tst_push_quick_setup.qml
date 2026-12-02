@@ -1288,25 +1288,18 @@ Item {
             veyra.nrLayers = [{ index: 1 }]
             veyra.nrAnyEnabled = false
         }
-        // A card without NVIDIA's low latency has the low queue under the same switch, not a dead row.
-        function test_low_latency_switch_works_on_every_card() {
-            const had = veyra.nvidiaLowLatencyAvailable, mode = veyra.nvidiaLowLatency, queue = veyra.fgLowQueue
+        function test_low_latency_switch_controls_the_present_queue() {
+            const queue = veyra.fgLowQueue
             const sw = control("pushfps-low-latency"), row = control("pushfps-low-latency-row")
-            veyra.nvidiaLowLatencyAvailable = false; veyra.nvidiaLowLatency = 0; veyra.fgLowQueue = false
-            verify(sw.enabled && !sw.checked, "usable on a card that is not NVIDIA's")
-            const other = row.label
+            veyra.fgLowQueue = false
+            verify(sw.enabled && !sw.checked, "the generic one-frame queue starts off")
+            compare(row.label, qsTr("低延迟队列"))
             sw.toggled(true)
-            compare(veyra.fgLowQueue, true, "it is the low queue there")
-            compare(veyra.nvidiaLowLatency, 0, "and NVIDIA's setting is left alone")
+            compare(veyra.fgLowQueue, true)
             verify(sw.checked)
             sw.toggled(false)
             compare(veyra.fgLowQueue, false)
-            veyra.nvidiaLowLatencyAvailable = true
-            verify(row.label !== other, "NVIDIA's own name on an NVIDIA card")
-            sw.toggled(true)
-            compare(veyra.nvidiaLowLatency, 1, "on NVIDIA it is NVIDIA low latency, as before")
-            compare(veyra.fgLowQueue, false)
-            veyra.nvidiaLowLatencyAvailable = had; veyra.nvidiaLowLatency = mode; veyra.fgLowQueue = queue
+            veyra.fgLowQueue = queue
         }
 
         // The method is chosen on the home page too, wherever the card offers more than one; an AMD card
@@ -1371,8 +1364,8 @@ Item {
         }
 
         function test_lowest_latency_one_tap_keeps_quality_and_restores() {
-            // A G-SYNC/FreeSync screen on an NVIDIA card, display sync Automatic before.
-            veyra.nvidiaLowLatencyAvailable = true; veyra.nvidiaLowLatency = 0; veyra.vrrState = 4
+            // A variable-refresh screen, display sync Automatic before.
+            veyra.fgLowQueue = false; veyra.vrrState = 4
             veyra.displaySync = 2; veyra.variableRefresh = false; veyra.outputRateMode = 0
             veyra.fgMultiplier = 3; veyra.nrAnyEnabled = true; veyra.hudLock = true; veyra.pacingRepair = true
             const sw = control("pushfps-lowest-latency")
@@ -1381,19 +1374,19 @@ Item {
             nav.target = veyra
             sw.toggled(true)
             compare(nav.count, 0, "nothing playing: full screen waits for the next connection")
-            compare(veyra.nvidiaLowLatency, 1, "NVIDIA low latency: one-frame queue")
+            compare(veyra.fgLowQueue, true, "one-frame presentation queue")
             compare(veyra.preferences.pushAutoFullscreen, true, "fullscreen on connect")
             compare(veyra.displaySync, 1); compare(veyra.variableRefresh, true); compare(veyra.outputRateMode, 1)
             verify(quick.lowestLatency && sw.checked)
             // Picture and frame generation untouched.
             compare(veyra.fgMultiplier, 3); verify(veyra.nrAnyEnabled); verify(veyra.hudLock); verify(veyra.pacingRepair)
             sw.toggled(false)
-            compare(veyra.nvidiaLowLatency, 0, "restored")
+            compare(veyra.fgLowQueue, false, "restored")
             compare(veyra.preferences.pushAutoFullscreen, false)
             compare(veyra.displaySync, 2); compare(veyra.variableRefresh, false); compare(veyra.outputRateMode, 0)
             verify(!quick.lowestLatency)
             // Another GPU, no variable refresh: the low queue, display sync left alone (no tearing).
-            veyra.nvidiaLowLatencyAvailable = false; veyra.vrrState = 0; veyra.fgLowQueue = false
+            veyra.vrrState = 0; veyra.fgLowQueue = false
             veyra.displaySync = 2
             sw.toggled(true)
             compare(veyra.fgLowQueue, true)

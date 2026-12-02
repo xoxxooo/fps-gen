@@ -94,9 +94,8 @@ DialogLayer {
             // 4.5.1: latency. A path or a queue nobody reported is never a finding.
             displayPath: last.displayPath,
             fullscreen: last.fullscreen === true,
-            nvidiaLatency: veyra.nvidiaLowLatencyAvailable === true,
-            lowLatencyKnown: veyra.nvidiaLowLatencyAvailable === true ? veyra.nvidiaLowLatency !== undefined : veyra.fgLowQueue !== undefined,
-            lowLatencyOn: veyra.nvidiaLowLatencyAvailable === true ? Number(veyra.nvidiaLowLatency || 0) > 0 : veyra.fgLowQueue === true,
+            lowLatencyKnown: veyra.fgLowQueue !== undefined,
+            lowLatencyOn: veyra.fgLowQueue === true,
             pacingRepair: veyra.pacingRepair === true
         }
     }
@@ -264,9 +263,8 @@ DialogLayer {
             veyra.navigate("fullscreen")   // Main.qml: full screen, as the shortcut does
             break
         case "latency-queue": {
-            const before = { nvidia: Number(veyra.nvidiaLowLatency || 0), queue: veyra.fgLowQueue === true }
-            if (f.nvidia === true) veyra.nvidiaLowLatency = 1
-            else veyra.fgLowQueue = true
+            const before = { queue: veyra.fgLowQueue === true }
+            veyra.fgLowQueue = true
             diag.remember(f.id, before)
             break
         }
@@ -299,8 +297,7 @@ DialogLayer {
         }
         else if (f.id === "pushflow-room") veyra.vfgQuality = Number(before)
         else if (f.id === "latency-queue") {
-            if (veyra.nvidiaLowLatencyAvailable === true) veyra.nvidiaLowLatency = before.nvidia
-            else veyra.fgLowQueue = before.queue
+            veyra.fgLowQueue = before.queue
         }
         else if (f.id === "latency-pacing-repair") veyra.pacingRepair = before === true
         else if (f.id === "latency-vsync") {
