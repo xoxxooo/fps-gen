@@ -538,3 +538,106 @@ pictures. Those need:
 | Guard's risk map and safe fallback | Built as an experiment that starts off (above), after four rules that failed in measurement |
 | Encode once, reuse | Built as an experiment that starts off: the encoder cache (above) |
 | Frames from the past only | Built as an experiment that starts off: Predict (above) |
+## The NVIDIA Video Effects path, and what can replace it on AMD
+
+The owner's goal (2 December 2026): **the frame generation that NVIDIA's Video Effects SDK
+provides** ("RTXVFG" in the fork's own history) **on AMD cards**, so AMD users stop seeing the
+ghosting the other frame generation tools show.
+
+### What that backend was, and why it cannot be carried over
+
+`VfgBackend` (removed in this fork's stage B) did not contain any of our code: it loaded
+`NVVideoEffects.dll` and called NVIDIA's model, taking only the two real frames - no depth, no
+game motion vectors, which is exactly the case of a capture card. It cannot run on an AMD GPU:
+that DLL has no AMD path. Its weights cannot be extracted, and no licence allows it. So "port
+RTXVFG" cannot mean moving that code; it means reproducing its behaviour.
+
+Note that the other NVIDIA frame generation (DLSS Frame Generation) needs per-pixel depth and
+motion vectors from the *game*, which a capture card never provides - it is not a candidate at
+all.
+
+### What its quality actually came from
+
+| Part | Reproducible on AMD |
+|---|---|
+| the interpolation network itself (the largest share) | yes, with an open model (ONNX + DirectML) |
+| the per-pair tier choice (`VfgOverloadEstimate`, removed with it) | yes, the principle survives in `FgRecoveryBudget` |
+| per-pair shot-change detection (the `VfgShotChange` shader) | yes, on the graph |
+| the queue budget (`VfgQueueBudget`) | yes, already present (`fgBudget`, strict admission) |
+| mixed tiers (a stronger model on the middle subframe only) | yes, purely scheduling |
+
+### Where it plugs in, today
+
+RIFE already exports what an occlusion-aware blend needs: `scripts/pushflow/rife_graph.py`
+adds `pushflow_grid0`, `pushflow_grid1` and `pushflow_mask` as model outputs, and
+`shaders/PushFlowReconstruct.hlsl` builds the full-resolution frame:
+
+    out = warp(img0, grid0) * mask + warp(img1, grid1) * (1 - mask)
+
+Two changes sit exactly there and need **no new model**:
+
+* **Occlusion cue from the flow divergence.** `grid0` and `grid1` are inverse flows; where
+  `|grid0 + grid1∘grid0|` is large, a pixel is occluded in one of the two frames. The divergence
+  is the classic occlusion proxy and costs one more pass over data already in registers. It makes
+  the blend choose the *consistent* side instead of averaging a pixel that does not exist - the
+  first cause of ghosts on the edge of moving things.
+* **Edge-aware mask enlargement.** The mask comes out of the network at the motion size (never
+  above 1080p) and is enlarged in this pass; bilinear enlargement softens the boundary of the
+  mask, which reads as a soft halo. A joint-bilateral enlargement guided by the real frame's
+  luma keeps that boundary sharp.
+
+A third, model-level step: a stronger open network (EMA-VFI, FILM or GMFSS class) as a new
+Quality tier. The production chain exists - `scripts/pushflow/rife_graph.py` for the export,
+the `pushflow-models` workflow to build and publish the models outside the repository.
+
+### What the fork already has that NVIDIA never had
+
+The complaints from AMD users are mostly about thin moving structures: crosshairs, subtitles,
+HUD text. This fork already answers those by composing the real pixels back over the generated
+frame - Crosshair Hold, Subtitle Hold, Live HUD Lock, the still rule. NVIDIA's Video Effects
+frame generation had nothing of the kind. On the cases users complain about, this fork can
+overtake that backend, not merely equal it.
+
+### The budget that decides everything
+
+1440p at 30 to 60 leaves ~16.7 ms per generated frame; the Video Effects High tier cost ~16 ms
+per frame at 4K on an RTX 5070. A heavier model is viable only under the rule already in place
+since 3.1.6: the network never runs above 1080p, and the full-size picture is rebuilt from the
+real frames. That is what keeps a "Quality" tier playable.
+
+### Nothing is built or measured yet
+
+This section is a design record: it names the insertion points and the order of work, not a
+result. The measurement plan comes first (the owner's own clips plus synthetic scenes with known
+occlusion, scored with the existing `PushQualityProbe` / ground-truth instruments), then the two
+model-free changes, then a tier with a stronger model. Open questions for the owner: which
+output is the target (1440p 60, 4K 60, or both), and whether this workstream starts before or
+after the rest of the NVIDIA code is removed (stages C2b-2, D and E).
+
+
+### How it will be measured
+
+The instrument already exists: `PushQualityProbe` withholds every second source frame from the
+graph, lets frame generation make that moment, reads back the generated frame and compares it with
+the withheld real one - ground truth, not an opinion. It needs **pictures at 60 per second**, so
+every second frame is a real one to withhold; a 30 per second recording cannot be scored this way.
+
+Corpus, in the order that matters for the complaints:
+
+| Case | Why |
+|---|---|
+| fast pan across textured detail | the largest displacement, where the flow is least certain |
+| two objects crossing (one passing in front of the other) | the occlusion case: the one ghosting is really about |
+| reticle moving over a busy background | the case Crosshair Hold exists for |
+| subtitles appearing and disappearing | the case Subtitle Hold exists for |
+| thin structures (poles, wires, railings) | a bar one pixel wide has no texture for the flow to hold |
+
+The metrics come from `PushQuality.h` and are already reported by the quality test: PSNR of the
+generated frame against the withheld frame, the same for the blend baseline (`blendPsnr`), the
+gain over that baseline, `badShare` (the share of pixels far off), and whether frames come on
+time. The cost side is the same run's per-pair time, against the 1440p-60 budget of ~16.7 ms.
+
+Decision rule, fixed before measuring: a candidate model or blend change ships only if it raises
+PSNR on at least half the cases and lowers `badShare` on the occlusion case, while staying inside
+the budget. Anything else is a change nobody can justify.
+
