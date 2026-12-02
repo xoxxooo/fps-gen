@@ -1,5 +1,5 @@
 #pragma once
-#include "veyra/gfx/NvidiaVrr.h"
+#include "veyra/gfx/DisplayVrr.h"
 #include "veyra/gfx/PushDisplayPeak.h"
 #include <windows.h>
 #include <chrono>
@@ -22,7 +22,7 @@ struct DisplayColorState {
     unsigned peakNits=0,fullFrameNits=0;
     double minNits=0;
 };
-// Refresh rate, NVIDIA variable-refresh and HDR state of one monitor.
+// Refresh rate, AMD FreeSync and HDR state of one monitor.
 struct DisplayState {
     HMONITOR monitor=nullptr;
     double refreshHz=0;
@@ -41,14 +41,14 @@ struct DisplayState {
 // confirmation. One
 // query runs at a time on a worker thread and the others wait in a queue.
 // Reading never waits, except wait(), which only a new presentation chain uses.
-// A failed query (an NVAPI error, the window closed or moved meanwhile, an
+// A failed query (the window closed or moved meanwhile, an
 // exception) is retried at most twice per generation, retryDelay apart.
 class DisplayStateService {
 public:
     using Clock=std::chrono::steady_clock;
     using Query=std::function<DisplayState(HWND,HMONITOR)>;
     using MonitorOf=std::function<HMONITOR(HWND)>;
-    // QueryDisplayConfig refresh + NVAPI VRR + DXGI HDR of the window's monitor.
+    // QueryDisplayConfig refresh + AMD FreeSync + DXGI HDR of the window's monitor.
     DisplayStateService();
     // Tests: fake query, monitor lookup and retry delay.
     DisplayStateService(Query,MonitorOf,std::chrono::milliseconds retryDelay=std::chrono::seconds(2));

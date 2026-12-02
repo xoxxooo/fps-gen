@@ -52,7 +52,7 @@ VGroup {
     }
     // One-tap lowest latency (row pushfps-lowest-latency): only switches that cut waiting without
     // touching the picture: the one-frame present queue, fullscreen on connect (a fullscreen window skips the desktop compositor's
-    // extra refresh), and on a G-SYNC/FreeSync screen smooth frame pacing with variable refresh
+    // extra refresh), and on a FreeSync screen smooth frame pacing with variable refresh
     // (no tearing, no skipped frames, almost no wait below the refresh rate). Frame generation,
     // AI enhancement, HUD lock and pacing repair stay as they are. Turning it off restores what
     // was set before (preference pushLowestLatency: the saved values as JSON).
@@ -122,7 +122,7 @@ VGroup {
     // are drawn: nothing about what a tile does or shows changes.
     property bool showHeader: true
     property Item toolsHost: null
-    // The short form leaves five rows to Professional mode: smooth frame pacing, the G-SYNC set-up, low
+    // The short form leaves five rows to Professional mode: smooth frame pacing, display pacing, low
     // latency, connecting at start-up and full screen on connecting. It is what the home page and
     // streaming mode always had (`compact`), and what they have in Legacy. The new design shows them
     // there too (the owner: nothing lost, nothing hidden, no going from page to page for a setting).
@@ -1344,7 +1344,7 @@ VGroup {
             objectName: "pushfps-smooth-row"
             visible: !quick.shortForm
             label: qsTr("流畅帧同步")
-            help: qsTr("等屏幕刷新再显示每一帧，并把输出限制在屏幕刷新率：补出来的每一帧都完整显示，玩起来和录像一样流畅。屏幕支持 G-SYNC/FreeSync 时会请求可变刷新，几乎不增加延迟")
+            help: qsTr("等屏幕刷新再显示每一帧，并把输出限制在屏幕刷新率：补出来的每一帧都完整显示，玩起来和录像一样流畅。屏幕支持 FreeSync 时会请求可变刷新，几乎不增加延迟")
             hint: quick.screenLimitedTarget
                   ? qsTr("这块屏幕是 %2 Hz：现在按 %2 FPS 输出。换到更快的屏幕会回到 %1 FPS").arg(Math.round(veyra.outputCustomFps)).arg(Math.round(veyra.displayRefreshHz))
                   : quick.smoothPacing && quick.unevenTarget

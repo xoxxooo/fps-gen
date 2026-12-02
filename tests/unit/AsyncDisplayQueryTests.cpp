@@ -1,7 +1,7 @@
 #include "veyra/engine/AsyncDisplayQuery.h"
 #include "veyra/engine/DisplayStateService.h"
 #include "veyra/gfx/PresentSink.h"
-#include "veyra/gfx/NvidiaVrr.h"
+#include "veyra/gfx/DisplayVrr.h"
 #include <atomic>
 #include <condition_variable>
 #include <future>
@@ -60,15 +60,15 @@ int wmain(int argc,wchar_t** argv){
         using veyra::engine::DisplayState;using veyra::engine::DisplayStateService;
         const auto windowA=reinterpret_cast<HWND>(uintptr_t(0x10)),windowB=reinterpret_cast<HWND>(uintptr_t(0x20));
         const auto monitorA=reinterpret_cast<HMONITOR>(uintptr_t(0x1000)),monitorB=reinterpret_cast<HMONITOR>(uintptr_t(0x2000));
-        std::atomic<unsigned> calls{0};std::atomic<int> status{0};std::atomic<bool> moved{false},raise{false},missingHdr{false};
+        std::atomic<unsigned> calls{0};std::atomic<bool> moved{false},raise{false},missingHdr{false};
         std::mutex gateMutex;std::condition_variable gateWake;bool gateOpen=true;
         auto setGate=[&](bool open){{std::lock_guard lock(gateMutex);gateOpen=open;}gateWake.notify_all();};
         auto fakeQuery=[&](HWND window,HMONITOR monitor){
             ++calls;
             {std::unique_lock lock(gateMutex);gateWake.wait(lock,[&]{return gateOpen;});}
-            if(raise.load())throw std::runtime_error("simulated NVAPI crash");
+            if(raise.load())throw std::runtime_error("simulated display-query failure");
             DisplayState state;state.monitor=moved.load()?nullptr:monitor;state.refreshHz=window==windowA?144.0:60.0;
-            state.vrr.known=true;state.vrr.capsKnown=state.vrr.supportsVrr=state.vrr.currentlyCapable=true;state.vrr.status=status.load();
+            state.vrr.known=state.vrr.supportsVrr=state.vrr.currentlyCapable=true;
             // Windows HDR on monitor A only; the panel peak comes from the same answer.
             state.color.hdr=window==windowA;state.color.peakValid=true;state.color.peakNits=window==windowA?1000:400;
             if(missingHdr)state.color.hdr.reset();
@@ -114,17 +114,17 @@ int wmain(int argc,wchar_t** argv){
             check(service.request(windowA,"vrr-confirm",true)&&!service.request(windowA,"vrr-confirm",true),"a forced check runs once even while current");
             settle(monitorA);check(calls==4,"the forced check queried exactly once");
 
-            status=-5;service.invalidate("test");
-            check(service.request(windowA,"test"),"query with a failing driver call");
+            missingHdr=true;service.invalidate("test");
+            check(service.request(windowA,"test"),"query with an unavailable display color answer");
             auto failed=settle(monitorA);
-            check(failed&&failed->vrr.status==-5&&!service.request(windowA,"test"),"an NVAPI error is stored and the retry waits for its delay");
+            check(failed&&!failed->color.hdr.has_value()&&!service.request(windowA,"test"),"missing HDR stays unknown and the retry waits for its delay");
             unsigned retries=0;
             for(unsigned i=0;i<4;++i){std::this_thread::sleep_for(std::chrono::milliseconds(70));if(service.request(windowA,"test")){++retries;settle(monitorA);}}
             check(retries==2&&calls==7,"two automatic retries per generation, then none");
-            status=0;service.invalidate("test");
+            missingHdr=false;service.invalidate("test");
             check(service.request(windowA,"test"),"a new generation asks again after the failures");
             auto recovered=settle(monitorA);
-            check(recovered&&recovered->vrr.status==0&&!service.request(windowA,"test"),"a good answer ends the retries");
+            check(recovered&&recovered->color.hdr==true&&!service.request(windowA,"test"),"a good display answer ends the retries");
 
             moved=true;service.invalidate("test");service.request(windowA,"test");
             auto discarded=settle(monitorA);
@@ -150,8 +150,8 @@ int wmain(int argc,wchar_t** argv){
             check(notAnswering&&notAnswering->generation<service.generation()&&Clock::now()-quick<std::chrono::milliseconds(100),
                 "waiting without a query for the monitor returns at once");
         }
-        // HDR can fail independently of a successful VRR call. Keep it unknown
-        // and use the same bounded retry policy instead of caching it forever.
+        // Keep unavailable HDR data unknown and use the bounded retry policy
+        // instead of caching an incorrect SDR answer forever.
         {
             missingHdr=true;DisplayStateService service(fakeQuery,monitorOf,std::chrono::milliseconds(50));
             const auto before=calls.load();

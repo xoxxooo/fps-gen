@@ -837,22 +837,13 @@ This runtime retains the NVIDIA RTX Video SDK license; it is not relicensed unde
 Veyra's GPL. SDK/license and runtime remain external. This change does not publish
 or grant redistribution of a new runtime pack.
 
-## NVAPI display VRR ABI reference (2026-10-14)
-
-Source: https://github.com/NVIDIA/nvapi/tree/87dca625e83fd89a983e19b904e5f3a580da90d2
-(`nvapi.h`, `nvapi_interface.h`, `nvapi_lite_common.h`), MIT.
-`include/veyra/gfx/NvidiaVrr.h` adds the QueryInterface IDs of NvAPI_DISP_GetDisplayIdByDisplayName,
-NvAPI_Disp_GetVRRInfo and NvAPI_DISP_GetMonitorCapabilities and renamed
-NV_GET_VRR_INFO_V1 and NV_MONITOR_CAPABILITIES_V1 (generic capability bits)
-layouts (checked against the commit above). It only reads the monitor's
-variable-refresh support and state, for diagnostics and to enable the 可变刷新
-switch; this monitor query never changes driver settings. No complete SDK header or runtime is distributed.
+## AMD Display Library FreeSync query
 
 `include/veyra/gfx/PushAmdAdl.h` (2026-11-24) asks the AMD driver whether a
-display has AMD FreeSync and whether it is switched on, for displays NVAPI does not
-answer. It declares renamed copies of the `AdapterInfo`, `ADLDisplayInfo` and
-`ADLFreeSyncCap` layouts, the `ADL_FREESYNC_CAP_*` and display-info bits and the
-entry points `ADL2_Main_Control_Create`, `ADL2_Adapter_NumberOfAdapters_Get`,
+display has AMD FreeSync and whether it is switched on. It declares renamed copies
+of the `AdapterInfo`, `ADLDisplayInfo` and `ADLFreeSyncCap` layouts, the
+`ADL_FREESYNC_CAP_*` and display-info bits and the entry points
+`ADL2_Main_Control_Create`, `ADL2_Adapter_NumberOfAdapters_Get`,
 `ADL2_Adapter_AdapterInfo_Get`, `ADL2_Display_DisplayInfo_Get`,
 `ADL2_Display_FreeSync_Cap` and `ADL2_Display_FreeSyncState_Get`, checked (sizes
 compiled) against GPUOpen display-library (AMD Display Library SDK) commit
@@ -861,26 +852,6 @@ compiled) against GPUOpen display-library (AMD Display Library SDK) commit
 System32 `atiadlxx.dll` installed with the AMD driver is loaded and pinned; it is
 read only and never changes FreeSync settings. No ADL SDK file or AMD runtime is
 committed or bundled.
-
-Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy of
-this software and associated documentation files (the "Software"), to deal in
-the Software without restriction, including without limitation the rights to
-use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
-the Software, and to permit persons to whom the Software is furnished to do so,
-subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
 
 ## Win32CaptureSample (screen capture)
 

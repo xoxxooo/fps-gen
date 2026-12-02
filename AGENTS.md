@@ -27,14 +27,14 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `main`, tracking `origin/main`.
-- Current pushed `main` baseline: `89bfc124` (`Remove NVIDIA driver profile setup`). It includes the earlier product-surface removals, AMD-backend migration notes, and removal of the per-application G-SYNC profile tool. Continue directly on `main` and push completed work to `origin/main`.
+- Current pushed `main` baseline: `97707c73` (`Remove NVIDIA Reflex latency integration`). It includes the earlier product-surface removals, AMD-backend migration notes, and removal of the per-application G-SYNC profile tool and NVIDIA Reflex. Continue directly on `main` and push completed work to `origin/main`.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The Windows engine and QML still contain legacy product features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the work below as the finished product.
 - The separate Linux/macOS preview, OBS plugins, old website, installer/release packaging, portable build workflow, historical acceptance/performance scripts, PushFPS promo/screenshots, old build wrappers, and product-specific GitHub templates have been removed. The Windows build workflow and cross-branch model/translation/test workflows are removed pending a clean fps-gen build flow.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - The frame-generation picker now offers FSR 3.1, FSR 4 ML, and AMD FRC only. Persisted DLSS, XeSS, VFG, ANR, and PushFlow selections are routed to an AMD FSR fallback when hardware availability is reconciled. The legacy enum/backend implementations and their CMake dependencies have not yet been removed.
-- The per-application NVIDIA G-SYNC profile repair/check UI, controller, DRS ABI shim, tests, and translation entries have been removed. The separate display VRR query still combines NVAPI and AMD ADL and remains under review.
-- The native NVIDIA Reflex session, vendor low-latency preference and editor have been removed in the current cleanup set. The generic one-frame DXGI presentation queue remains.
+- The per-application NVIDIA G-SYNC profile repair/check UI, controller, DRS ABI shim, tests, and translation entries have been removed. The display VRR query is being narrowed to AMD ADL FreeSync; NVAPI monitor queries are removed in the current cleanup changes.
+- The native NVIDIA Reflex session, vendor low-latency preference and editor have been removed and pushed. The generic one-frame DXGI presentation queue remains.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
 - No build or test has been run for the cleanup branch.
@@ -64,9 +64,10 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 
 - The working tree includes a large removal of standalone legacy product surfaces and release/test automation. The old `scripts/build.ps1` and build workflows were tied to NVIDIA SDK discovery, Remote Play, installers, and PushFPS packages; they were removed. Do not invent a replacement build command until the CMake graph is independent of NGX/NVOF and old media/runtime packaging.
 - This pass removes the per-application NVIDIA G-SYNC profile tool as a whole: graphics ABI/implementation, Qt controller, QML rows and bridge property, remembered preference, tests, and generated catalog entries. Generic VRR monitoring remains for now.
-- This pass removes NVIDIA Reflex and the vendor-specific low-latency option end to end, including presenter hooks, serialized choice, Qt properties, QML editor, and dedicated tests. The generic low-queue setting remains; NVAPI monitor VRR is still present.
+- Commit `97707c73` removes NVIDIA Reflex and the vendor-specific low-latency option end to end, including presenter hooks, serialized choice, Qt properties, QML editor, and dedicated tests. The generic low-queue setting remains.
+- The current uncommitted display cleanup removes the NVAPI VRR ABI/query and its SDK notice while retaining AMD ADL FreeSync monitoring. Presentation still requests variable refresh only when the AMD display query says FreeSync is enabled for the current mode; the AMD driver cannot confirm active scanout.
 - The local `src/ui/QmlPlayerBridge_p.h` change predates this pass and is intentionally uncommitted; preserve it. `aqtinstall.log` is local and must not be added.
-- No build or test was run during this cleanup pass.
+- No build or test has been run during this cleanup pass; the catalog extraction/check was run after text updates.
 
 Internal `veyra` namespaces, CMake targets, or `qml/Veyra` module names may remain temporarily when they identify the retained upstream engine implementation. Do not perform blind global renames that break ABI, QML imports, tests, or licensing attribution. User-visible names, executable/package names, repository links, and maintained documentation should say `fps-gen`.
 

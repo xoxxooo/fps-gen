@@ -219,7 +219,7 @@ struct PlayerSnapshot {
     // the inputs of that suggestion.
     unsigned displayFgSuggestion=0;
     double displayFgRefreshHz=0,displayFgContentFps=0;
-    // Variable refresh of the presenting monitor (NVIDIA only, gfx::vrrLevel):
+    // Variable refresh of the presenting monitor (gfx::vrrLevel):
     // 0 unknown, 1 the monitor cannot do VRR, 2 it can but VRR is not possible
     // now, 3 possible, 4 active. presentationVrrSync: the 可变刷新 switch made
     // Automatic present like Vsync for it.

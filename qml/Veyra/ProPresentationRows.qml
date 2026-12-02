@@ -22,12 +22,12 @@ ColumnLayout {
             onPicked: id => veyra.displaySync = Number(id)
         }
     }
-    // 可变刷新 (G-SYNC / FreeSync): the switch greys when the monitor cannot
+    // 可变刷新 (FreeSync): the switch greys when the monitor cannot
     // do it. The state is read on events only; 刷新显示器状态 in the 信号
     // card asks the driver again.
     VRow {
         label: qsTr("可变刷新")
-        help: qsTr("G-SYNC 或 FreeSync：显示器跟着画面刷新，而不是按固定频率。帧率不稳时也不撕裂、不卡顿")
+        help: qsTr("FreeSync：显示器跟着画面刷新，而不是按固定频率。帧率不稳时也不撕裂、不卡顿")
         hint: veyra.vrrHint
         VSwitch {
             objectName: "presentation-vrr"

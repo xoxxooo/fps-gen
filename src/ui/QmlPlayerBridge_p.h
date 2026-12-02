@@ -4,7 +4,7 @@
 #include "veyra/media/FFmpegDeinterlacer.h"
 #include "veyra/ui/QmlPlayerBridge.h"
 #include "veyra/gfx/PresentSink.h"
-#include "veyra/gfx/NvidiaVrr.h"
+#include "veyra/gfx/DisplayVrr.h"
 #include "veyra/media/NetworkInput.h"
 #include "veyra/media/FormatBadgeWindow.h"
 #include "veyra/RuntimePaths.h"

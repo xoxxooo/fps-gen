@@ -6,8 +6,8 @@
 // The structure layouts and entry points are AMD's public Display Library
 // interface (GPUOpen display-library, include/adl_structures.h and
 // adl_defines.h, MIT); no SDK file is part of PushFPS. Loading follows the
-// NVAPI query beside it: the System32 copy installed with the AMD driver only,
-// pinned for the life of the process, one ADL context. On a PC without an AMD
+// System32 copy installed with the AMD driver only, pinned for the life of the
+// process, one ADL context. On a PC without an AMD
 // driver the file is not there and nothing is asked. VEYRA_NO_AMD_ADL=1 skips
 // the query entirely (a way out if a driver ever misbehaves).
 #include "veyra/gfx/PushFreeSync.h"

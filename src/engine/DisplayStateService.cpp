@@ -106,11 +106,10 @@ void DisplayStateService::collectLocked(){
             else{
                 state.generation=job.generation;state.serial=++serial_;
                 if(!entry.state||entry.state->generation<=job.generation)entry.state=state;
-                veyra::log::info("display-query",std::format("result reason={} monitor={} generation={} refreshHz={:.3f} vrrLevel={} status={} hdr={} peakNits={} refreshMs={:.3f} vrrMs={:.3f} colorMs={:.3f} (driver wall time on the worker thread)",
-                    job.reason,monitorName(job.monitor),job.generation,state.refreshHz,gfx::vrrLevel(state.vrr),state.vrr.status,
+                veyra::log::info("display-query",std::format("result reason={} monitor={} generation={} refreshHz={:.3f} vrrLevel={} hdr={} peakNits={} refreshMs={:.3f} vrrMs={:.3f} colorMs={:.3f} (driver wall time on the worker thread)",
+                    job.reason,monitorName(job.monitor),job.generation,state.refreshHz,gfx::vrrLevel(state.vrr),
                     state.color.hdr?(*state.color.hdr?"on":"off"):"unknown",state.color.peakValid?int(state.color.peakNits):-1,state.refreshMs,state.vrrMs,state.colorMs));
-                if(state.vrr.status!=0)failedLocked(entry,job,std::format("NVAPI status={}",state.vrr.status));
-                else if(!state.color.hdr.has_value())failedLocked(entry,job,"HDR output description unavailable");
+                if(!state.color.hdr.has_value())failedLocked(entry,job,"HDR output description unavailable");
                 else if(entry.failedGeneration==job.generation)entry.failures=0;
             }
         }catch(const std::exception& error){failedLocked(entry,job,std::format("exception: {}",error.what()));}

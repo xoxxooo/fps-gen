@@ -844,7 +844,7 @@ VPage {
                                 current: String(veyra.displaySync)
                                 onPicked: id => veyra.displaySync = Number(id)
                             }
-                            // 可变刷新 (G-SYNC / FreeSync): the switch greys when the monitor
+                            // 可变刷新 (FreeSync): the switch greys when the monitor
                             // cannot do it. The node page has no 信号 card, so the shared
                             // 刷新显示器状态 (HDR, refresh rate, VRR; read on events only) sits here.
                             RowLayout {

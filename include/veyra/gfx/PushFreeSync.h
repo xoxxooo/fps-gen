@@ -7,7 +7,7 @@
 // capability bits; ADL2_Display_FreeSyncState_Get gives the use cases FreeSync
 // is switched on for in AMD Software (0 = switched off). Neither says whether
 // a flip is shown in variable refresh at this moment, so the best this answer
-// reaches is "may be requested" (level 3 in NvidiaVrr.h) and never "active".
+// reaches is "may be requested" (level 3 in DisplayVrr.h) and never "active".
 // A display without FreeSync makes the driver refuse the capability query: that
 // refusal is the answer "no FreeSync", not a failed query to be retried.
 namespace veyra::gfx {

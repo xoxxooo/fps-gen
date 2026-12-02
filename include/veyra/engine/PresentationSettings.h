@@ -20,8 +20,8 @@ struct PresentationSettings {
     bool fullscreen=false; // transient UI state, never persisted as a preference
     // Global opt-in compatibility choice; never part of enhancement presets.
     bool hdrFgCompatibility=false;
-    // 可变刷新 switch: where the monitor can run VRR, Automatic presents like
-    // explicit Vsync (G-SYNC/FreeSync + V-SYNC, see presentationVsync below).
+    // 可变刷新 switch: where FreeSync can run, Automatic presents like explicit
+    // Vsync + VRR (see presentationVsync below).
     bool variableRefresh=false;
     bool operator==(const PresentationSettings&) const = default;
     bool valid()const{return unsigned(mode)<=2&&unsigned(display)<=2&&unsigned(outputRate)<=2&&std::isfinite(customFps)&&customFps>=1.0&&customFps<=1000.0;}

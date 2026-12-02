@@ -383,7 +383,7 @@ void QmlPlayerBridge::updateRunStatus() {
         const auto sync=i.presentation.display==engine::DisplaySync::Vsync?tr("垂直同步"):tr("自动显示同步");
         options<<((refresh>0)?tr("%1 · 屏幕 %2 Hz").arg(sync).arg(refresh,0,'f',1):sync);
     }
-    // Variable refresh (NVIDIA G-SYNC / G-SYNC Compatible), Windows HDR and the
+    // Variable refresh (AMD FreeSync), Windows HDR and the
     // refresh rate: the presenting monitor while playing, otherwise the main
     // window's monitor. They come from the engine's DisplayStateService,
     // queried in the background on events only (startup, another monitor,

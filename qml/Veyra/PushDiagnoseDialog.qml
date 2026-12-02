@@ -168,7 +168,7 @@ DialogLayer {
         case "pushflow-room": return qsTr("可以试试「%1」档：运动在更大的画面上估算，物体边缘更干净。显卡跟不上时 PushFPS 会自己降回来").arg(diag.flowTierName(f.tier + 1))
         case "fg-off": return qsTr("现在看到的是主机原本的帧率。在快速设置里选一个目标帧率就会开启")
         case "target-above-screen": return qsTr("屏幕显示不了更多，PushFPS 会按 %1 FPS 输出。可以在 Windows 显示设置里把刷新率调高，或换一个目标").arg(f.hz)
-        case "target-uneven": return qsTr("每帧在屏幕上停留的时间不一样长，看起来有顿挫。选一个能整除刷新率的目标，或开启可变刷新率（G-SYNC / FreeSync）")
+        case "target-uneven": return qsTr("每帧在屏幕上停留的时间不一样长，看起来有顿挫。选一个能整除刷新率的目标，或开启可变刷新率（FreeSync）")
         case "capture-compressed": return qsTr("在 %1 FPS 下它有不压缩的格式（%2），更清晰；代价是采集帧率变成 %1。60 FPS 的游戏会少一半画面，30 FPS 的游戏没有损失").arg(f.fps).arg(f.pixel)
         case "no-sound": return qsTr("这张采集卡自己的声音输入已经找到，现在连接却没有声音。在采集设置里可以一键选用")
         case "latency-composed": return qsTr("在窗口里，Windows 先把画面合成到桌面上，通常要多等一次屏幕刷新。全屏时画面可以直接送到屏幕，延迟更低")
