@@ -27,11 +27,12 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `main`, tracking `origin/main`.
-- Latest pushed main commit: `270ca216` (`Merge branch 'codex/fps-gen-amd-scope'`), which includes cleanup commits `ffea75b7`, `b26460de`, and `e7388f4f`. The merged source branch remains on GitHub as a backup; continue only on main.
+- Latest pushed main commit: `55a1224f` (`Migrate saved frame generation to AMD providers`). Main also contains `270ca216` (merge of the first cleanup pass) and `1fc7a0df` (main-only handoff). The merged source branch remains on GitHub as a backup; continue only on main.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The product code, QML, CI workflow, installer, and dependency graph still contain legacy PushFPS features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the first commit as the finished product.
 - The CMake application target is now named `fps-gen.exe`, but `.github/workflows/build-windows.yml` and the installer still expect `PushFPS.exe` and fetch/package legacy vendor runtimes. Reconcile or replace that workflow before relying on CI; main may currently fail it.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
+- The frame-generation picker now offers FSR 3.1, FSR 4 ML, and AMD FRC only. Persisted DLSS, XeSS, VFG, ANR, and PushFlow selections are routed to an AMD FSR fallback when hardware availability is reconciled. The legacy enum/backend implementations and their CMake dependencies have not yet been removed.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
 - No build or test has been run for the cleanup branch.
