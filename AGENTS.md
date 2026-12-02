@@ -20,17 +20,17 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 - The active working repository is `C:\Users\SNUS\Documents\fps-gen-main`.
 - `origin` is `https://github.com/xoxxooo/fps-gen.git`; the integration baseline is `origin/main`.
 - Continue work in this existing working directory. Do not make a separate clone or replace this directory.
-- Work on `codex/fps-gen-amd-scope` and push updates to that branch. Do not force-push, merge to `main`, or publish a release unless the user asks.
+- The user has explicitly asked that this cleanup be merged and that work continue only on `main`. Work directly in this existing checkout on `main`; push completed work to `origin/main`. Do not create or switch to another work branch or clone. Never force-push or publish a release.
 - At the start of each task, inspect `git status --short --branch`, current branch, remotes, and recent commits. Preserve changes already present in the working tree; never reset/clean the tree to make a task easier.
 - Keep commits scoped and descriptive. Do not include generated SDK/runtime files, build output, credentials, or logs by accident. Keep `LICENSE` and `THIRD_PARTY_NOTICES.md` accurate for retained components.
 
 ### Known state at the time these instructions were written
 
-- Working branch: `codex/fps-gen-amd-scope`, tracking `origin/codex/fps-gen-amd-scope`.
-- Branch base: `a1d90337` (`origin/main`). Latest pushed cleanup commits: `ffea75b7` (`Begin fps-gen AMD capture scope cleanup`) and `b26460de` (`Document fps-gen scope and agent handoff`).
+- Working branch: `main`, tracking `origin/main`.
+- Latest pushed main commit: `270ca216` (`Merge branch 'codex/fps-gen-amd-scope'`), which includes cleanup commits `ffea75b7`, `b26460de`, and `e7388f4f`. The merged source branch remains on GitHub as a backup; continue only on main.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The product code, QML, CI workflow, installer, and dependency graph still contain legacy PushFPS features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the first commit as the finished product.
-- The CMake application target is now named `fps-gen.exe`, but `.github/workflows/build-windows.yml` and the installer still expect `PushFPS.exe` and fetch/package legacy vendor runtimes. Reconcile or replace that workflow before relying on CI; the cleanup branch may currently fail it.
+- The CMake application target is now named `fps-gen.exe`, but `.github/workflows/build-windows.yml` and the installer still expect `PushFPS.exe` and fetch/package legacy vendor runtimes. Reconcile or replace that workflow before relying on CI; main may currently fail it.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
@@ -68,4 +68,4 @@ Internal `veyra` namespaces, CMake targets, or `qml/Veyra` module names may rema
 5. Update README, `docs/ARCHITECTURE.md`, this file, CI, and third-party notices to match the actual code.
 6. Do not claim AMD performance, image quality, driver compatibility, or a successful clean build without corresponding verification. The user has requested cleanup/push; no hardware claim is implied.
 
-The user asked for the result to be pushed to their GitHub repository. Push completed changes to the existing feature branch above, with reviewable commits. Keep `main` untouched.
+The user wants the work pushed to their GitHub repository and specifically authorized continuing on `main`. Push completed, scoped commits directly to `origin/main`; preserve existing local changes and never force-push.
