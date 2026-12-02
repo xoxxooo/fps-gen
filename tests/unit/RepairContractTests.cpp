@@ -955,22 +955,22 @@ int main(){
         using F=engine::FrameGenerationBackend;
         check(engine::defaultFrameGenerationBackend(0x1002)==F::Fsr,"AMD fresh session prefers FSR");
         check(engine::defaultFrameGenerationBackend(0x8086)==F::Fsr,"Intel fresh session prefers FSR");
-        check(engine::defaultFrameGenerationBackend(0x10DE)==F::Dlss,"NVIDIA fresh session retains DLSS default");
+        check(engine::defaultFrameGenerationBackend(0x10DE)==F::Fsr,"all adapters use the AMD FSR default");
         check(engine::defaultFrameGenerationBackend(0x1002,true)==F::Fsr4,"AMD RX 9000 fresh session prefers FSR 4 ML");
-        check(engine::defaultFrameGenerationBackend(0x10DE,true)==F::Dlss&&engine::defaultFrameGenerationBackend(0x8086,true)==F::Fsr,
-            "the RX 9000 flag only applies to AMD adapters");
+        check(engine::defaultFrameGenerationBackend(0x10DE,true)==F::Fsr&&engine::defaultFrameGenerationBackend(0x8086,true)==F::Fsr,
+            "non-AMD adapter IDs never select vendor-specific backends");
         const engine::FrameGenerationAvailability crossVendor{false,true,true,false,false};
         check(engine::restoredFrameGenerationBackend(F::Dlss,crossVendor)==F::Fsr,"unavailable saved DLSS moves to FSR ahead of XeSS");
         check(engine::restoredFrameGenerationBackend(F::Vfg,crossVendor)==F::Fsr,"unavailable NVIDIA VFG moves to cross-vendor FSR");
-        check(engine::restoredFrameGenerationBackend(F::XeSS,crossVendor)==F::XeSS,"usable manual XeSS choice is retained");
+        check(engine::restoredFrameGenerationBackend(F::XeSS,crossVendor)==F::Fsr,"saved XeSS choice migrates to AMD FSR");
         check(engine::restoredFrameGenerationBackend(F::Fsr,crossVendor)==F::Fsr,"usable manual FSR choice is retained");
         const engine::FrameGenerationAvailability xessOnly{false,true,false,false,false};
-        check(engine::restoredFrameGenerationBackend(F::Dlss,xessOnly)==F::XeSS,"XeSS remains usable when the FSR provider is missing");
+        check(engine::restoredFrameGenerationBackend(F::Dlss,xessOnly)==F::Fsr,"without an AMD provider the disabled FSR choice carries the unavailable reason");
         const engine::FrameGenerationAvailability noProvider{};
         check(engine::restoredFrameGenerationBackend(F::Dlss,noProvider)==F::Dlss,"missing all providers never pretends a fallback exists");
         const engine::FrameGenerationAvailability nvidia{true,true,true,false,true};
-        check(engine::restoredFrameGenerationBackend(F::Dlss,nvidia)==F::Dlss,"available NVIDIA DLSS is never replaced");
-        check(engine::restoredFrameGenerationBackend(F::Vfg,nvidia)==F::Vfg,"available manual VFG is never replaced");
+        check(engine::restoredFrameGenerationBackend(F::Dlss,nvidia)==F::Fsr,"saved DLSS migrates to AMD FSR even when NVIDIA capability flags are set");
+        check(engine::restoredFrameGenerationBackend(F::Vfg,nvidia)==F::Fsr,"saved VFG migrates to AMD FSR even when NVIDIA capability flags are set");
         const engine::FrameGenerationAvailability ml{false,true,true,true,false};
         check(engine::restoredFrameGenerationBackend(F::Fsr4,ml)==F::Fsr4,"supported manually selected FSR4 remains FSR4");
         check(engine::restoredFrameGenerationBackend(F::Dlss,ml)==F::Fsr4,"unavailable saved DLSS on RX 9000 moves to FSR 4 ML");

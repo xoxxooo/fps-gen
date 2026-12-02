@@ -35,6 +35,6 @@ constexpr FrameGenerationBackend restoredFrameGenerationBackend(
          saved == FrameGenerationBackend::AmdFrc) && available.supports(saved)) return saved;
     if (available.fsr4) return FrameGenerationBackend::Fsr4;
     if (available.fsr) return FrameGenerationBackend::Fsr;
-    return saved; // No provider: the caller disables the effect with its reason.
+    return FrameGenerationBackend::Fsr; // No AMD provider: the caller disables it with its reason.
 }
 }

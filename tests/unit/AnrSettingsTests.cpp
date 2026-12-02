@@ -12,9 +12,9 @@ int wmain(int argc,wchar_t** argv){
     unsigned checks=0,failures=0;
     auto check=[&](bool ok,const char* label){++checks;if(!ok){++failures;std::cout<<"FAIL "<<label<<'\n';}};
     const FrameGenerationAvailability available{true,true,true,true,true,true};
-    check(restoredFrameGenerationBackend(FrameGenerationBackend::Anr,available)==FrameGenerationBackend::Anr,"manual ANR survives restore when installed");
-    check(restoredFrameGenerationBackend(FrameGenerationBackend::Anr,{true,false,false,false,false,false})==FrameGenerationBackend::Dlss,"missing ANR returns to available provider");
-    check(defaultFrameGenerationBackend(0x10de)==FrameGenerationBackend::Dlss&&defaultFrameGenerationBackend(0x1002)==FrameGenerationBackend::Fsr,"ANR never replaces a fresh profile default");
+    check(restoredFrameGenerationBackend(FrameGenerationBackend::Anr,available)==FrameGenerationBackend::Fsr4,"legacy ANR selection migrates to available AMD FSR 4");
+    check(restoredFrameGenerationBackend(FrameGenerationBackend::Anr,{true,false,false,false,false,false})==FrameGenerationBackend::Fsr,"legacy ANR selection migrates to AMD FSR when no other provider is available");
+    check(defaultFrameGenerationBackend(0x10de)==FrameGenerationBackend::Fsr&&defaultFrameGenerationBackend(0x1002)==FrameGenerationBackend::Fsr,"all adapters start on the AMD FSR path");
     check(crossVendorFrameGeneration(FrameGenerationBackend::Anr)&&!presentSinkFrameGeneration(FrameGenerationBackend::Anr),"ANR has independent admission and application-owned outputs");
     check(exportFrameGenerationSupported(FrameGenerationBackend::Anr,false)&&exportFrameGenerationSupported(FrameGenerationBackend::Anr,true),"ANR export does not require NVIDIA NGX core");
     check(motionUsesFlow(MotionSource::Automatic,FrameGenerationBackend::Anr),"ANR consumes estimated external motion");
