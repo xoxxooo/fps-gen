@@ -27,12 +27,13 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `main`, tracking `origin/main`.
-- Current local `main` commit: `16f95054` (`Remove unrelated legacy PushFPS product surfaces`). It removes the separate portable/OBS/site/installer/release surfaces, old workflow wrappers, and historical package/acceptance assets. The preceding pushed base was `91ad0b59` (`Record AMD backend migration progress`); main also contains `270ca216` (merge of the first cleanup pass) and `1fc7a0df` (main-only handoff). Push completed work to `origin/main` and continue only on main.
+- Current pushed `main` baseline: `8925ccc7` (`Update fps-gen cleanup handoff after legacy removal`). It includes the earlier product-surface removals and AMD-backend migration notes. Continue directly on `main` and push completed work to `origin/main`.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The Windows engine and QML still contain legacy product features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the work below as the finished product.
 - The separate Linux/macOS preview, OBS plugins, old website, installer/release packaging, portable build workflow, historical acceptance/performance scripts, PushFPS promo/screenshots, old build wrappers, and product-specific GitHub templates have been removed. The Windows build workflow and cross-branch model/translation/test workflows are removed pending a clean fps-gen build flow.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - The frame-generation picker now offers FSR 3.1, FSR 4 ML, and AMD FRC only. Persisted DLSS, XeSS, VFG, ANR, and PushFlow selections are routed to an AMD FSR fallback when hardware availability is reconciled. The legacy enum/backend implementations and their CMake dependencies have not yet been removed.
+- The per-application NVIDIA G-SYNC profile repair/check UI, controller, DRS ABI shim, tests, and translation entries are being removed as an isolated cleanup step. The separate display VRR capability query and presentation setting still exist and need review; do not describe all NVIDIA or VRR code as removed.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
 - No build or test has been run for the cleanup branch.
@@ -61,6 +62,7 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ## Current cleanup pass
 
 - The working tree includes a large removal of standalone legacy product surfaces and release/test automation. The old `scripts/build.ps1` and build workflows were tied to NVIDIA SDK discovery, Remote Play, installers, and PushFPS packages; they were removed. Do not invent a replacement build command until the CMake graph is independent of NGX/NVOF and old media/runtime packaging.
+- This pass removes the per-application NVIDIA G-SYNC profile tool as a whole: graphics ABI/implementation, Qt controller, QML rows and bridge property, remembered preference, tests, and generated catalog entries. Generic VRR monitoring remains for now.
 - The local `src/ui/QmlPlayerBridge_p.h` change predates this pass and is intentionally uncommitted; preserve it. `aqtinstall.log` is local and must not be added.
 - No build or test was run during this cleanup pass.
 

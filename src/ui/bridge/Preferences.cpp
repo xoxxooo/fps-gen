@@ -350,8 +350,6 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
                                    "pushFineTuneOpen",
                                    // PushFPS: smooth frame pacing (quick setup); set once by the 2.9.7 default.
                                    "pushSmoothPacing", "pushSmoothPacing2",
-                                   // PushFPS: the quick setup's G-SYNC row was used (driver profile checked, nothing left to set).
-                                   "pushGsyncChecked",
                                    // PushFPS: the first-run tour was shown (it offers itself once, on a new install).
                                    "pushTourSeen",
                                    // PushFPS 4.3.1 (the new design): the navigation folded to its icons, the settings side of

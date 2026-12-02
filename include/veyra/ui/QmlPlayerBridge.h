@@ -502,8 +502,6 @@ class QmlPlayerBridge : public QObject {
     // (switch greyed), 2 it can but the driver setting is off, 3 possible,
     // 4 active; vrrHint explains it beside the switch.
     Q_PROPERTY(bool variableRefresh READ variableRefresh WRITE setVariableRefresh NOTIFY presentationChanged)
-    // Explicit per-application driver setup, independent of the presentation switch.
-    Q_PROPERTY(QObject* nvidiaVrrProfile READ nvidiaVrrProfile CONSTANT)
     Q_PROPERTY(QObject* liveTranslation READ liveTranslation CONSTANT)
     Q_PROPERTY(int vrrState READ vrrState NOTIFY perfChanged)
     Q_PROPERTY(bool vrrAmd READ vrrAmd NOTIFY perfChanged)
@@ -1218,7 +1216,6 @@ public:
     int displaySync() const;
     void setDisplaySync(int value);
     bool variableRefresh() const;
-    QObject* nvidiaVrrProfile() const { return nvidiaVrrProfile_; }
     QObject* liveTranslation() const;
     void setVariableRefresh(bool value);
     int vrrState() const;
@@ -1868,7 +1865,6 @@ private:
 
     struct Impl;
     std::unique_ptr<Impl> impl_;
-    QObject* nvidiaVrrProfile_ = nullptr;
     LiveTranslation* liveTranslation_ = nullptr;
     QObject* updates_ = nullptr;
 };

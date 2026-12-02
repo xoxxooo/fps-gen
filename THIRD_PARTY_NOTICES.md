@@ -878,20 +878,6 @@ System32 `atiadlxx.dll` installed with the AMD driver is loaded and pinned; it i
 read only and never changes FreeSync settings. No ADL SDK file or AMD runtime is
 committed or bundled.
 
-`src/gfx/NvidiaVrrProfile.cpp` (2026-11-14) adds minimal renamed DRS v1
-application/profile/setting layouts, QueryInterface IDs and G-SYNC scope enums,
-checked against NVIDIA/nvapi commit
-`51e5aae4bc40c3ccd3fb7d4dfd94256e7bfc496e` (`nvapi.h`,
-`nvapi_interface.h`, `NvApiDriverSettings.h`, MIT). The independently authored
-controller exposes explicit check/repair/restore actions for the current
-application's full-path, isolated driver profile. Unlike the monitor query
-above, this user-invoked operation can save the two application scope values.
-It never enables global G-SYNC, edits another application's profile, or copies
-Profile Inspector implementation code. Original local/inherited values are
-saved before mutation; restoration preserves unrelated settings. No complete
-SDK header or driver DLL is committed or distributed. The same NVIDIA MIT
-notice below applies to the minimal ABI reference declarations.
-
 Copyright (c) 2019-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of
