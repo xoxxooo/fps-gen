@@ -68,7 +68,6 @@ namespace veyra::pushflow { class PushFlowBackend; }
 namespace veyra::ngx {
 class NgxCoreHost;
 class NgxCoreCache;
-class DlssSrBackend;
 class VideoSrBackend;
 class TrueHdrBackend;
 class DlssNrRuntimeAdapter;
@@ -1200,7 +1199,6 @@ private:
     HANDLE nvofOutEvent_ = nullptr;
     std::shared_ptr<ngx::NgxCoreHost> coreHost_;
     std::unique_ptr<ngx::DlssNrRuntimeAdapter> nrAdapter_;
-    std::unique_ptr<ngx::DlssSrBackend> srBackend_;
     std::unique_ptr<guidance::AmdOpticalFlow> amdOf_;
     std::unique_ptr<guidance::GpuDisOpticalFlow> gpuDis_;
     std::unique_ptr<ngx::VideoSrBackend> videoSrBackend_;
@@ -1226,13 +1224,12 @@ private:
     bool initCrosshairPass();
     ID3D12Resource* fgInput(unsigned parity) const;
     void composeOverlay(ID3D12GraphicsCommandList* list,unsigned generatedSlot,unsigned parity,float t);
-    // Double SR first passes on DLSS SR / FSR (the final pass keeps the members above).
-    std::unique_ptr<ngx::DlssSrBackend> firstDlssSrBackend_;
+    // The double SR first pass on FSR (the final pass keeps the members above).
     std::unique_ptr<gfx::FsrSrBackend> firstFsrSrBackend_;
     SignedHdrRestore srHdrRestore_,firstSrHdrRestore_;
     // Constant far depth and zero motion for the temporal SR passes. The source
     // extent for a single FSR pass; under double SR the largest render/motion
-    // extent of its DLSS SR / FSR passes (larger inputs are read in their subrect).
+    // extent of its FSR passes (larger inputs are read in their subrect).
     ComPtr<ID3D12Resource> fsrSrDepth_, upFsrSrDepth_, fsrSrZeroMotion_, upFsrSrZeroMotion_;
     size_t fsrSrDepthPitch_=0;
     uint32_t fsrAuxW_=0,fsrAuxH_=0;

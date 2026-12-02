@@ -107,9 +107,9 @@ int wmain(int argc,wchar_t** argv){
         const auto dlss=describe(s,1280,720);
         check(dlss.dualSr&&dlss.videoSrQuality==kVideoSrFsr&&dlss.dualSrQuality==kVideoSrFsr&&dlss.firstSrWidth==3840&&dlss.srInputWidth==1920&&dlss.workWidth==3840,
               "legacy DLSS SR -> DLSS SR plans 720p -> 4K -> 1080p -> 4K (it runs as FSR)");
-        s.dualSrQuality=kVideoSrFsr;check(describe(s,1280,720).dualSr,"DLSS SR base with an FSR second pass");
+        s.dualSrQuality=kVideoSrFsr;check(describe(s,1280,720).dualSr,"a legacy DLSS SR base (it runs as FSR) with an FSR second pass");
         s.videoSrQuality=kVideoSrFsr;s.dualSrQuality=19;check(describe(s,1280,720).dualSr,"FSR base with a high bitrate second pass");
-        s.videoSrQuality=17;s.dualSrQuality=0;check(describe(s,1280,720).dualSr,"high bitrate base with a DLSS SR second pass");
+        s.videoSrQuality=17;s.dualSrQuality=0;check(describe(s,1280,720).dualSr,"high bitrate base with a legacy DLSS SR second pass (it runs as FSR)");
         // Adapters: FSR runs everywhere, the others on NVIDIA only.
         s.videoSrQuality=kVideoSrFsr;s.dualSrQuality=kVideoSrFsr;
         const auto amd=describe(s,1280,720,nullptr,false);

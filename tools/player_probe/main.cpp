@@ -74,7 +74,6 @@ extern "C" {
 #include "veyra/media/FFmpegVideoDecoder.h"
 #include "veyra/ngx/DlssNrParameters.h"
 #include "veyra/ngx/DlssNrRuntimeAdapter.h"
-#include "veyra/ngx/DlssSrBackend.h"
 #include "veyra/ngx/NgxCoreHost.h"
 #include "veyra/ngx/NgxParameters.h"
 #include "veyra/ngx/NvOfSession.h"

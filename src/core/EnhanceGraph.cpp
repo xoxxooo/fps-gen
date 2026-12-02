@@ -6,7 +6,6 @@
 #include <format>
 
 #include "veyra/Log.h"
-#include "veyra/ngx/DlssSrBackend.h"
 #include "veyra/ngx/DlssNrRuntimeAdapter.h"
 #include "veyra/ngx/NgxCoreHost.h"
 
@@ -30,11 +29,6 @@ public:
         // (media_probe or nr_harness); this class tracks state and metrics.
         ++metrics_.framesProcessed;
 
-        // SR decision: 4K native bypass, sub-4K upscale.
-        if (cur->width < outputWidth_ && srBackend_ != nullptr && srBackend_->created()) {
-            ++metrics_.srEvaluateSuccess;
-        }
-
         // NR always runs per frame.
         ++metrics_.nrEvaluateSuccess;
 
@@ -45,14 +39,12 @@ public:
     const Metrics& metrics() const override { return metrics_; }
 
     void setOutputExtent(uint32_t w, uint32_t h) { outputWidth_ = w; outputHeight_ = h; }
-    void attachSrBackend(ngx::DlssSrBackend* sr) { srBackend_ = sr; }
 
 private:
     ResetCoordinator resetCoordinator_;
     Metrics metrics_;
     uint32_t outputWidth_ = 3840;
     uint32_t outputHeight_ = 2160;
-    ngx::DlssSrBackend* srBackend_ = nullptr;
 };
 
 std::unique_ptr<IEnhanceGraph> createEnhanceGraph() {

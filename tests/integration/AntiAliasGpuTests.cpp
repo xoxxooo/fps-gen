@@ -725,10 +725,10 @@ bool readHalfFrom(gfx::D3D12DeviceContext& ctx, gfx::CommandSlotRing& ring, ID3D
     D3D12_RANGE empty{}; readback->Unmap(0, &empty);
     return true;
 }
-struct DlaaRun { bool ok = false,modelRebuild=false,flowRebuild=false; uint64_t dlaa = 0, motion = 0, sr = 0; std::wstring notice; sink::RgbaImage last; std::vector<float> lastHalf; };
-// `frames` frames through a real graph (NGX), the scene moving `step` pixels a frame.
-DlaaRun dlaaRun(const AntiAliasSettings& a, unsigned frames, double step, bool sr, bool hdr, bool still,unsigned srQuality=0,bool two=false,bool large=false) {
-    DlaaRun r;
+struct SrRun { bool ok = false; uint64_t sr = 0; sink::RgbaImage last; std::vector<float> lastHalf; };
+// `frames` frames through a real graph, the scene moving `step` pixels a frame.
+SrRun srHarness(const AntiAliasSettings& a, unsigned frames, double step, bool sr, bool hdr, bool still,unsigned srQuality=0,bool two=false,bool large=false) {
+    SrRun r;
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED); (void)com;
     engine::EnhancementSettings settings; settings.antiAlias = a; settings.multiplier = 1;
     if (hdr) settings.hdrOutputMode = engine::HdrOutputMode::ScRgb;
@@ -780,8 +780,8 @@ DlaaRun dlaaRun(const AntiAliasSettings& a, unsigned frames, double step, bool s
 
 int temporalSrHdrCase(const char* name,unsigned quality){
     AntiAliasSettings disabled;
-    const auto on=dlaaRun(disabled,4,0,true,true,false,quality);
-    const auto off=dlaaRun(disabled,4,0,false,true,false);
+    const auto on=srHarness(disabled,4,0,true,true,false,quality);
+    const auto off=srHarness(disabled,4,0,false,true,false);
     check(on.ok&&off.ok&&on.sr==4,std::string(name)+": HDR upscaling evaluates every source frame");
     const Scene scene;
     if(!on.ok||!off.ok||on.lastHalf.size()!=size_t(scene.width)*scene.height*64)return 1;

@@ -212,7 +212,6 @@ add_library(veyra_ngx STATIC
   src/ngx/NgxCoreCache.cpp
   src/ngx/DlssNrRuntimeAdapter.cpp
   src/ngx/NvapiLifetime.cpp
-  src/ngx/DlssSrBackend.cpp
     src/ngx/VideoSrBackend.cpp
     src/ngx/TrueHdrBackend.cpp
 )
@@ -291,7 +290,6 @@ if(VEYRA_ENABLE_EXPERIMENTAL_DLSSNR)
     tools/nr_harness/frame_loop.cpp
     tools/nr_harness/harness_util.cpp
     tools/nr_harness/parity_compare.cpp
-    tools/nr_harness/sr_test.cpp
   )
   veyra_apply_warnings(veyra_nr_harness)
   target_compile_features(veyra_nr_harness PRIVATE cxx_std_20)
@@ -1924,10 +1922,6 @@ add_executable(veyra_sr_reconstruction_tests tests/integration/SrReconstructionT
   target_compile_features(veyra_nr_prewarm_experiment PRIVATE cxx_std_20)
   target_compile_options(veyra_nr_prewarm_experiment PRIVATE /utf-8)
   target_link_libraries(veyra_nr_prewarm_experiment PRIVATE veyra_engine)
-  add_executable(veyra_ngx_compute_queue_experiment tests/perf/NgxComputeQueueExperiment.cpp)
-  target_compile_features(veyra_ngx_compute_queue_experiment PRIVATE cxx_std_20)
-  target_compile_options(veyra_ngx_compute_queue_experiment PRIVATE /utf-8)
-  target_link_libraries(veyra_ngx_compute_queue_experiment PRIVATE veyra_engine)
   add_executable(veyra_nr_graph_queue_experiment tests/perf/NrGraphQueueExperiment.cpp)
   target_compile_features(veyra_nr_graph_queue_experiment PRIVATE cxx_std_20)
   target_compile_options(veyra_nr_graph_queue_experiment PRIVATE /utf-8)

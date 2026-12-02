@@ -32,11 +32,14 @@ bool PreviewGpuSession::requestAllowed(const EnhancementSettings& settings){
         (settings.videoSrQuality==0||settings.videoSrQuality==4);
 }
 bool PreviewGpuSession::computeAllowed(const gfx::AdapterInfo& adapter,const pipeline::EnhanceGraphDesc& desc){
-    // Initial automatic admission is deliberately the ordinary-load configuration
-    // actually measured (18 Qt runs + 2502 full outputs). Other devices/providers
-    // keep DIRECT until their own evidence supports widening this set.
+    // The measured configuration (18 Qt runs + 2502 full outputs) used the
+    // removed DLSS SR pass, so a described graph can no longer match it: the
+    // clause that named the pass is dropped rather than re-calibrated, because
+    // no compute-queue evidence exists for the FSR replacement. Other
+    // devices/providers keep DIRECT until their own evidence supports widening
+    // this set; VEYRA_TEST_GRAPH_COMPUTE still forces the queue for tests.
     return adapter.isNvidia&&adapter.deviceId==0x2f04&&desc.sourceWidth==1920&&desc.sourceHeight==1080&&
-        desc.workWidth==3840&&desc.workHeight==2160&&desc.enableNr&&desc.enableSr&&desc.videoSrQuality==0&&
+        desc.workWidth==3840&&desc.workHeight==2160&&desc.enableNr&&desc.enableSr&&
         !desc.noFeatures&&!desc.noNgx&&!desc.stillImage&&
         desc.nrRuntime==NrRuntime::Original&&desc.nrLayersExtent.size()==2&&
         desc.nrLayersExtent[0]==pipeline::Extent{1920,1080}&&desc.nrLayersExtent[1]==pipeline::Extent{1920,1080}&&

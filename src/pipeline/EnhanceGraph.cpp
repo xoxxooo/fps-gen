@@ -37,7 +37,6 @@
 #include "veyra/pushflow/PushFlowBackend.h"
 #include "veyra/ngx/DlssNrParameters.h"
 #include "veyra/ngx/DlssNrRuntimeAdapter.h"
-#include "veyra/ngx/DlssSrBackend.h"
 #include "veyra/ngx/VideoSrBackend.h"
 #include "veyra/pipeline/VfxSrBackend.h"
 #include "veyra/ngx/TrueHdrBackend.h"
@@ -84,12 +83,12 @@ unsigned vfxVideoSrPasses(const EnhanceGraphDesc& d){
     return unsigned(engine::vfxVideoSr(finalVideoSrQuality(d)))+unsigned(vfxFirstSrPass(d));
 }
 // DLSS SR and FSR are temporal: they read guidance motion, RTX Video SR does not.
-bool temporalSrQuality(uint32_t quality){return quality==0||quality==engine::kVideoSrFsr;}
+bool temporalSrQuality(uint32_t quality){return quality==engine::kVideoSrFsr;}
 bool temporalSrPass(const EnhanceGraphDesc& d){
     return temporalSrQuality(finalVideoSrQuality(d))||(d.dualSr&&temporalSrQuality(d.videoSrQuality));
 }
-// Double SR with at least one DLSS SR / FSR pass. Two RTX Video SR passes keep
-// their original path (runVideoSr) command for command.
+// Double SR with an FSR pass (a legacy DLSS SR value runs as FSR). Two RTX
+// Video SR passes keep their original path (runVideoSr) command for command.
 bool mixedDualSr(const EnhanceGraphDesc& d){
     return d.dualSr&&(!engine::rtxVideoSr(d.videoSrQuality)||!engine::rtxVideoSr(d.dualSrQuality));
 }
@@ -723,9 +722,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if(fsrSinglePass||temporalDual){
         fsrAuxW_=srcW_;fsrAuxH_=srcH_;
         const auto grow=[this](uint32_t w,uint32_t h){fsrAuxW_=std::max(fsrAuxW_,w);fsrAuxH_=std::max(fsrAuxH_,h);};
-        if(desc_.firstSrRuns(0))grow(desc_.firstSrWidth,desc_.firstSrHeight);
         if(desc_.dualSr&&temporalSrQuality(desc_.dualSrQuality))grow(srInW_,srInH_);
-        if(desc_.dualSr&&desc_.dualSrQuality==0)grow(workW_,workH_);
     }
     const bool firstVideoSr=desc_.dualSr&&engine::rtxVideoSr(desc_.videoSrQuality);
     const uint64_t dualBytes=desc_.dualSr?uint64_t(desc_.firstSrWidth)*desc_.firstSrHeight*(firstVideoSr?12u:8u)+(firstVideoSr?uint64_t(srcW_)*srcH_*4u:0)+
@@ -741,7 +738,7 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
         (vfxFirst?uint64_t(srcW_)*srcH_*4u+uint64_t(desc_.firstSrWidth)*desc_.firstSrHeight*4u:0);
     const uint64_t temporalHdrBytes=desc_.hdrWorking()&&srEnabled_?
         (temporalSrQuality(desc_.finalSrQuality())?uint64_t(workW_)*workH_*8u:0)+
-        ((desc_.firstSrRuns(0)||desc_.firstSrRuns(engine::kVideoSrFsr))?uint64_t(desc_.firstSrWidth)*desc_.firstSrHeight*8u:0):0;
+        (desc_.firstSrRuns(engine::kVideoSrFsr)?uint64_t(desc_.firstSrWidth)*desc_.firstSrHeight*8u:0):0;
     // NR inference reuse keeps one inferred chain output and input plus motion
     // at the flow extent (createNrReusePass); only a preview graph asks for it.
     const bool reuseRequested=desc_.nrReusePreview&&desc_.enableNr&&desc_.nrReuse!=engine::NrReuseMode::Off;
@@ -765,10 +762,10 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
         // supersample shrink). Keep the existing single-pass admission policy,
         // including ordinary 8K.
         // 256 MiB per loaded SR model: the NGX feature (shared by its passes),
-        // each Video Effects instance, and each DLSS SR feature / FSR context of a
+        // each Video Effects instance, and each FSR context of a
         // double SR. An estimate, not a measured SDK peak.
         const unsigned temporalModels=srEnabled_?unsigned(temporalSrQuality(finalVideoSrQuality(desc_)))+
-            unsigned(desc_.firstSrRuns(0))+unsigned(desc_.firstSrRuns(engine::kVideoSrFsr)):0u;
+            unsigned(desc_.firstSrRuns(engine::kVideoSrFsr)):0u;
         const uint64_t srModels=std::max(1u,unsigned(vfxFinal)+unsigned(vfxFirst)+unsigned(srEnabled_&&ngxVideoSrPass(desc_))+temporalModels);
         const uint64_t stagedReserve=stagedSr?((nrEnabled_?(1024ull<<20):0)+srModels*(256ull<<20)):0;
         const uint64_t sdkReserve=stagedReserve;
@@ -875,11 +872,10 @@ bool EnhanceGraph::createResources()
     }
     if(const Extent extent=firstSrFlowExtent();extent.width&&extent.height){
         firstSrFlow_=makeTexture(context_.device(),extent.width,extent.height,DXGI_FORMAT_R16G16_FLOAT,true);
-        // A first DLSS pass cannot run without it. For FSR it only replaces
-        // flow of the wrong size, and FSR then runs on zero motion as before.
-        if(!firstSrFlow_&&desc_.firstSrRuns(0))return false;
+        // Only FSR reads the first pass's motion at its own size; FSR runs on
+        // zero motion if the texture cannot be made.
         if(!firstSrFlow_)log::warn("fsr-sr",std::format("no memory for motion at {}x{}; FSR upscaling runs without motion",extent.width,extent.height));
-        else if(!desc_.firstSrRuns(0))log::info("fsr-sr",std::format("motion worked out at {}x{} is resized to the picture's {}x{} for FSR upscaling",nvofW_,nvofH_,extent.width,extent.height));
+        else log::info("fsr-sr",std::format("motion worked out at {}x{} is resized to the picture's {}x{} for FSR upscaling",nvofW_,nvofH_,extent.width,extent.height));
     }
     // FSR upscaling needs a render-extent depth; Veyra has no source-resolution
     // depth source, so this is the same explicit constant far depth the
@@ -1150,7 +1146,6 @@ bool EnhanceGraph::initZeroAndDepthTextures()
 Extent EnhanceGraph::firstSrFlowExtent() const
 {
     if(!srEnabled_)return {};
-    if(desc_.firstSrRuns(0))return {desc_.firstSrWidth,desc_.firstSrHeight};
     const bool fsrReadsSource=desc_.dualSr?desc_.firstSrRuns(engine::kVideoSrFsr):desc_.videoSrQuality==engine::kVideoSrFsr;
     if(fsrReadsSource&&desc_.srUsesFlow()&&(nvofW_!=srcW_||nvofH_!=srcH_))return {srcW_,srcH_};
     return {};
@@ -1434,7 +1429,7 @@ bool EnhanceGraph::initNgxFeatures()
     // FSR SR must not require (or fail on) the NGX core. No frame generation
     // path needs it any more: every remaining provider runs its own runtime.
     const bool needNgxCore = (nrEnabled_ && !lmxxfNr_) || desc_.convertVideoHdr() ||
-        (srEnabled_ && (desc_.finalSrQuality()==0 || desc_.firstSrRuns(0) || ngxVideoSrPass(desc_)));
+        (srEnabled_ && ngxVideoSrPass(desc_));
     if (!needNgxCore) {
         veyra::log::info("graph", "NGX core skipped: lmxxf NR / AMD FSR stages use their own runtimes");
     }

@@ -86,7 +86,8 @@ int wmain(int argc,wchar_t** argv){
         if(!source.open(od)||!source.info().color.isHdrPath()||source.info().width!=1920||source.info().height!=1080)return 9;
     }
     EnhanceGraph graph(ctx,ring);EnhanceGraphDesc gd;gd.sourceWidth=1920;gd.sourceHeight=1080;gd.workWidth=mode>1?2560:1920;gd.workHeight=mode>1?1440:1080;gd.nrWidth=1920;gd.nrHeight=1080;
-    gd.hdrInput=gd.hdrOutput=true;gd.enableNr=true;gd.enableSr=mode>1;gd.enableFg=mode>1;gd.videoSrQuality=(mode==3||mode==4)?1:0;gd.nrBeforeSr=mode==4||mode==6;gd.enableNvofStandalone=true;gd.runtimeAbsPath=runtime::localRuntimeDirectory().wstring();
+    // the removed DLSS SR value 0 runs as FSR
+    gd.hdrInput=gd.hdrOutput=true;gd.enableNr=true;gd.enableSr=mode>1;gd.enableFg=mode>1;gd.videoSrQuality=(mode==3||mode==4)?1:engine::kVideoSrFsr;gd.nrBeforeSr=mode==4||mode==6;gd.enableNvofStandalone=true;gd.runtimeAbsPath=runtime::localRuntimeDirectory().wstring();
     if(anr){gd.frameGenerationBackend=engine::FrameGenerationBackend::Anr;gd.fgMultiplier=unsigned(mode-5);}
     if(argc>2)gd.nrRuntime=engine::NrRuntime(_wtoi(argv[2]));
     if(mode==5)gd.frameGenerationBackend=engine::FrameGenerationBackend::XeSS;
