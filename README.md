@@ -20,7 +20,7 @@ Recording, editing, streaming, remote-play clients, vendor-specific NVIDIA featu
 
 ## Build status
 
-The repository is undergoing a scope and dependency cleanup. Build instructions and supported hardware will be documented here after the reduced target has a verified clean build. The current upstream build recipe still includes components outside the fps-gen target.
+The repository is undergoing a scope and dependency cleanup. Legacy portable, OBS, website, installer, and historical release tooling has been removed. The Windows engine and its dependency graph still contain out-of-scope code, so a clean build and supported-hardware matrix are not claimed yet.
 
 ## License
 

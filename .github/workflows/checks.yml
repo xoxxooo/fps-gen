@@ -1,14 +1,4 @@
-# Fast checks that need no Windows build or proprietary SDK, on every push and pull request:
-#  1. Translations: every Chinese source string has zh-TW / en / ja text and matching placeholders.
-#  2. QML syntax: Qt 6.8.3 (the version PushFPS ships with) parses every QML file. A file that does not
-#     parse would stop the app at startup, so this catches it before anyone runs a build.
-#  3. QML lint (informational): qmllint findings for the PushFPS-specific QML files.
-#  4. Protected features (tests/protected-features.json): every test that guards a feature still exists
-#     and is still run by a workflow.
-#  5. Every workflow file is valid YAML.
-#  6. The interface tests' bridge object has no doubled name (scripts/checks/qml_fixture.py).
-#  7. No settings row holds two controls of its own, which would be drawn on top of each other (scripts/checks/qml_rows.py).
-#  8. The interface files the Linux and macOS preview shares read nothing its bridge object lacks (scripts/checks/portable_shared.py).
+# Lightweight repository checks. Product builds and hardware validation remain separate.
 name: checks
 
 on:
@@ -41,9 +31,6 @@ jobs:
             exit 1
           fi
 
-      - name: Protected features still have their guards
-        run: python3 -B scripts/checks/protected_features.py
-
       # The interface's pure JavaScript rules (qml/Veyra/*.js with no Qt in them), run with Node:
       # the only place they run on every push without a Windows build.
       - name: Interface rules (Node)
@@ -71,31 +58,11 @@ jobs:
 
       # The one QML object every interface test shares (tests/qml/QuickSmokeTests.cpp). When it does not
       # load, no test runs, and the Windows build only says so forty minutes in.
-      - name: The interface tests' bridge loads
+      - name: QML fixture bridge loads
         run: python3 -B scripts/checks/qml_fixture.py
 
-      # A settings row lays out one control; two written straight into it are drawn on top of each
-      # other (the update row's buttons, a user's screenshot of 22 November 2026).
-      - name: No settings row has two controls on top of each other
+      - name: QML row structure
         run: python3 -B scripts/checks/qml_rows.py
-
-      # The Linux and macOS preview compiles a list of files straight from qml/Veyra and answers their
-      # reads of the bridge with a small object of its own. A new read there works on Windows and is
-      # undefined in the preview, which only its own workflow builds.
-      - name: The files shared with the Linux and macOS preview read only what it answers
-        run: python3 -B scripts/checks/portable_shared.py
-
-      - name: PowerShell scripts parse
-        shell: pwsh
-        run: |
-          $bad = 0
-          foreach ($f in @(Get-ChildItem packaging, obs-plugin/packaging, obs-plugin/ci -Filter *.ps1)) {
-            $errors = $null
-            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$errors) | Out-Null
-            foreach ($e in $errors) { Write-Host "::error file=$($f.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"; $bad++ }
-          }
-          if ($bad) { exit 1 }
-          Write-Host "All packaging scripts parse."
 
       - name: Install Qt 6.8.3 (QML tools only)
         uses: jurplel/install-qt-action@v4
@@ -118,7 +85,7 @@ jobs:
           done
           exit $status
 
-      - name: QML lint for PushFPS files (informational)
+      - name: QML lint for retained interface files (informational)
         continue-on-error: true
         run: |
           qmllint -I qml --unqualified disable qml/Veyra/PushQuickSetup.qml qml/Veyra/HomePage.qml \

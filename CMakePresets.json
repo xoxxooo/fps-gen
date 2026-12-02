@@ -8,7 +8,7 @@
   "configurePresets": [
     {
       "name": "x64-debug",
-      "displayName": "Veyra x64 Debug (Ninja)",
+      "displayName": "fps-gen x64 Debug (Ninja)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/build/x64-debug",
       "cacheVariables": {
@@ -19,7 +19,7 @@
     },
     {
       "name": "x64-release",
-      "displayName": "Veyra x64 Release (Ninja)",
+      "displayName": "fps-gen x64 Release (Ninja)",
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/out/build/x64-release",
       "cacheVariables": {

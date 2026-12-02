@@ -1,25 +1,20 @@
 cmake_minimum_required(VERSION 3.24)
 
-project(veyra VERSION 2.2.0 LANGUAGES C CXX)
+project(fps-gen VERSION 0.1.0 LANGUAGES C CXX)
 
-# The Windows runtime needs the resource compiler; Linux does not have one.
+# Windows executable resources use the resource compiler.
 if(WIN32)
   enable_language(RC)
 endif()
-# Moonlight/Xbox have C sources independently of the optional PS5 backend.
-# Shown in the EXE's version resource and in the package name. CMake versions
-# must be numeric, so the beta marker lives here instead.
-# PushFPS: project(VERSION) stays Veyra's release number (the Veyra version PushFPS is built on,
-# VEYRA_UPSTREAM_VERSION); VEYRA_DISPLAY_VERSION is PushFPS's own version, passed by CI
-# (-DVEYRA_DISPLAY_VERSION=3.1.5). Veyra's realignment of the label to project(VERSION) is gone: it
-# stamped PushFPS 3.1.3 and 3.1.4 as "2.1.9", so their update check kept offering the installed release.
-set(VEYRA_UPSTREAM_VERSION "${PROJECT_VERSION}")
-set(VEYRA_DISPLAY_VERSION "${PROJECT_VERSION}" CACHE STRING "PushFPS version shown in the app and the EXE resource")
+# The numeric project version is fps-gen's version. Keep the upstream engine
+# baseline separate so the About panel can retain accurate attribution.
+set(VEYRA_UPSTREAM_VERSION "2.2.0" CACHE STRING "Veyra engine baseline used by fps-gen")
+set(VEYRA_DISPLAY_VERSION "${PROJECT_VERSION}" CACHE STRING "fps-gen version shown in the app and version resource")
 if(NOT VEYRA_DISPLAY_VERSION)
-  set(VEYRA_DISPLAY_VERSION "${PROJECT_VERSION}" CACHE STRING "PushFPS version shown in the app and the EXE resource" FORCE)
+  set(VEYRA_DISPLAY_VERSION "${PROJECT_VERSION}" CACHE STRING "fps-gen version shown in the app and version resource" FORCE)
 endif()
 
-# 2.2.0's virtual camera: the DirectShow module and its installer helper (built for 64 and 32 bit apps).
+# DirectShow virtual camera output, a legacy product feature still awaiting removal.
 add_subdirectory(src/virtualcam)
 
 # Header dependencies with MSVC and Ninja. Ninja learns which headers a source file uses from the
@@ -28,7 +23,7 @@ add_subdirectory(src/virtualcam)
 # the compiler really prints, Ninja finds no header at all: a changed header rebuilds nothing, and
 # nothing says so.
 # That cannot be put right from here. The prefix is read during project(); assigning it afterwards,
-# as this file did until PushFPS 4.0, changes nothing for that build and keeps the Ninja generator
+# as an earlier build setup did, changes nothing for that build and keeps the Ninja generator
 # from writing its rules on exactly the machines where the two differ ("unknown build rule").
 # So the compiler is asked once, the answer is written down, and a difference is said out loud
 # together with the one thing that does put it right: the prefix given when configuring.
@@ -62,8 +57,7 @@ endif()
 
 # ---------------------------------------------------------------------------
 # Veyra cache variables and feature switches (Playbook section 5.1).
-# Machine-specific absolute paths are resolved by scripts/build.ps1 at
-# configure time; CMakePresets.json stays free of local paths.
+# Keep machine-specific SDK paths in the CMake cache, not in CMakePresets.json.
 # ---------------------------------------------------------------------------
 set(VEYRA_DLSS_SDK_ROOT "" CACHE PATH "NVIDIA DLSS SDK root")
 set(VEYRA_NVOF_SDK_ROOT "" CACHE PATH "NVIDIA Optical Flow SDK root")

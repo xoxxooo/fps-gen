@@ -27,10 +27,10 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `main`, tracking `origin/main`.
-- Latest pushed main commit: `55a1224f` (`Migrate saved frame generation to AMD providers`). Main also contains `270ca216` (merge of the first cleanup pass) and `1fc7a0df` (main-only handoff). The merged source branch remains on GitHub as a backup; continue only on main.
+- Latest pushed main commit at the beginning of the current cleanup pass: `91ad0b59` (`Record AMD backend migration progress`). Main also contains `270ca216` (merge of the first cleanup pass) and `1fc7a0df` (main-only handoff). The merged source branch remains on GitHub as a backup; continue only on main.
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
-- The product code, QML, CI workflow, installer, and dependency graph still contain legacy PushFPS features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the first commit as the finished product.
-- The CMake application target is now named `fps-gen.exe`, but `.github/workflows/build-windows.yml` and the installer still expect `PushFPS.exe` and fetch/package legacy vendor runtimes. Reconcile or replace that workflow before relying on CI; main may currently fail it.
+- The Windows engine and QML still contain legacy product features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the work below as the finished product.
+- The separate Linux/macOS preview, OBS plugins, old website, installer/release packaging, portable build workflow, historical acceptance/performance scripts, PushFPS promo/screenshots, old build wrappers, and product-specific GitHub templates have been removed. The Windows build workflow and cross-branch model/translation/test workflows are removed pending a clean fps-gen build flow.
 - Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - The frame-generation picker now offers FSR 3.1, FSR 4 ML, and AMD FRC only. Persisted DLSS, XeSS, VFG, ANR, and PushFlow selections are routed to an AMD FSR fallback when hardware availability is reconciled. The legacy enum/backend implementations and their CMake dependencies have not yet been removed.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
@@ -40,10 +40,10 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ## Remaining high-priority work
 
 1. Make the actual executable path AMD capture → frame preparation → AMD frame generation → D3D12 presentation, with only source and frame-generation controls in the UI.
-2. Remove NGX/DLSS, NVIDIA Optical Flow, vendor VFG, Reflex, VRR, overlay/HUD-hold, remote-play, studio/streaming, recording/export, and unrelated enhancement code from the app build and source tree. Trace CMake links and C++ call sites before removing shared engine code. The current `veyra_engine` link line still includes `veyra_ngx`; `src/pipeline/EnhanceGraph.cpp` contains direct NGX, NVOF, and non-AMD feature paths.
+2. Remove NGX/DLSS, NVIDIA Optical Flow, vendor VFG, Reflex, VRR, overlay/HUD-hold, Remote Play/Moonlight/Xbox, studio/streaming, recording/export, and unrelated enhancement code from the app build and source tree. Trace CMake links and C++ call sites before removing shared engine code. The current `veyra_engine` link line still includes `veyra_ngx`; `src/pipeline/EnhanceGraph.cpp` contains direct NGX, NVOF, and non-AMD feature paths.
 3. Reduce `qml/Veyra/Main.qml`, `qml/Veyra/qmldir`, and the Qt bridge to capture-card connection, AMD frame-generation settings, and output. `QmlPlayerBridge.h` exposes capture properties (`captureDevices`, format/rate/pixel options) and frame-generation settings; use the existing typed API rather than inventing parallel preference state.
-4. Replace the old Windows/portable CI and installer/release packaging with a minimal fps-gen build flow. The existing `.github/workflows/build-windows.yml`, `build-portable.yml`, and `packaging/` scripts contain PushFPS packaging, signing, NVIDIA SDK/runtime, and obsolete removed-document references.
-5. Remove obsolete product assets (logos, app icons, installer scripts, screenshots, translation strings) only after confirming they are no longer referenced by the retained app. Keep upstream attribution and required license notices.
+4. Replace the removed Windows build workflow with a minimal fps-gen configure/build flow only after the CMake graph no longer requires NVIDIA SDKs or old runtime packaging.
+5. Remove remaining obsolete QML, C++ bridge APIs, tests, and product assets only after tracing their retained references. Keep upstream attribution and required license notices.
 6. Update this handoff, README, architecture doc, workflows, and notices together; keep claims of compatibility/build success factual.
 
 ## Architecture map
@@ -57,6 +57,12 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 - `apps/veyra-qml/`, `src/ui/`, and `qml/Veyra/`: existing application entry point, bridge, and full legacy interface. The UI currently exposes many unrelated features; reduce it rather than merely hiding settings in documentation.
 - `src/ngx/`, NVIDIA-related code, `src/remoteplay/`, `src/moonlight/`, `src/xbox/`, `src/virtualcam/`, recording/streaming/export code, and their UI/package/test assets are candidates for removal only after their references and required transitive dependencies are understood.
 - `third_party/`, `licenses/`, `THIRD_PARTY_NOTICES.md`, and `vcpkg.json`: upstream code and dependency/licensing records. Remove dependencies and notices together; do not delete licenses for retained code.
+
+## Current cleanup pass
+
+- The working tree includes a large removal of standalone legacy product surfaces and release/test automation. The old `scripts/build.ps1` and build workflows were tied to NVIDIA SDK discovery, Remote Play, installers, and PushFPS packages; they were removed. Do not invent a replacement build command until the CMake graph is independent of NGX/NVOF and old media/runtime packaging.
+- The local `src/ui/QmlPlayerBridge_p.h` change predates this pass and is intentionally uncommitted; preserve it. `aqtinstall.log` is local and must not be added.
+- No build or test was run during this cleanup pass.
 
 Internal `veyra` namespaces, CMake targets, or `qml/Veyra` module names may remain temporarily when they identify the retained upstream engine implementation. Do not perform blind global renames that break ABI, QML imports, tests, or licensing attribution. User-visible names, executable/package names, repository links, and maintained documentation should say `fps-gen`.
 

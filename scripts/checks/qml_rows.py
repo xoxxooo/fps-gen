@@ -86,7 +86,7 @@ def rows(path):
 
 
 def main(argv):
-    roots = argv[1:] or ["qml", "portable/app"]
+    roots = argv[1:] or ["qml"]
     problems = 0
     count = 0
     for root in roots:

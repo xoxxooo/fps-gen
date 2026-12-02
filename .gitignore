@@ -21,12 +21,7 @@ CMakeUserPresets.json
 *.dmp
 *.etl
 
-# Unattended loop local control and scratch
-/loop/STOP
-/loop/tmp/
-/loop/local/
-
-# PushFPS: never commit credentials or signing material
+# Local credentials and signing material
 .env
 .env.*
 *.pfx

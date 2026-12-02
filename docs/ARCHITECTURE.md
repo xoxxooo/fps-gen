@@ -21,4 +21,4 @@ Vendor-specific NVIDIA frame generation or optical flow, Reflex, VRR controls, r
 
 ## Migration status
 
-The upstream codebase still contains features outside this architecture. The cleanup must remove their build targets, UI entry points, packaging hooks, and product-facing assets while preserving licenses for the code that remains. Until the reduced application builds and runs, AMD compatibility and frame-generation quality remain unverified.
+The standalone Linux/macOS preview, OBS integrations, old website, installer/release packaging, and historical release tooling have been removed. The Windows application still contains out-of-scope UI and engine paths, including NVIDIA backends. Its build graph has not yet been reduced or verified. AMD compatibility and frame-generation quality remain unverified until the reduced application builds and runs on hardware.
