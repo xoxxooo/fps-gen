@@ -105,8 +105,8 @@ int wmain(int argc,wchar_t** argv){
         // DLSS SR and FSR in either pass (2026-11-08).
         s.videoSrQuality=0;s.dualSrQuality=0;
         const auto dlss=describe(s,1280,720);
-        check(dlss.dualSr&&dlss.videoSrQuality==0&&dlss.dualSrQuality==0&&dlss.firstSrWidth==3840&&dlss.srInputWidth==1920&&dlss.workWidth==3840,
-              "DLSS SR -> DLSS SR plans 720p -> 4K -> 1080p -> 4K");
+        check(dlss.dualSr&&dlss.videoSrQuality==kVideoSrFsr&&dlss.dualSrQuality==kVideoSrFsr&&dlss.firstSrWidth==3840&&dlss.srInputWidth==1920&&dlss.workWidth==3840,
+              "legacy DLSS SR -> DLSS SR plans 720p -> 4K -> 1080p -> 4K (it runs as FSR)");
         s.dualSrQuality=kVideoSrFsr;check(describe(s,1280,720).dualSr,"DLSS SR base with an FSR second pass");
         s.videoSrQuality=kVideoSrFsr;s.dualSrQuality=19;check(describe(s,1280,720).dualSr,"FSR base with a high bitrate second pass");
         s.videoSrQuality=17;s.dualSrQuality=0;check(describe(s,1280,720).dualSr,"high bitrate base with a DLSS SR second pass");
@@ -118,7 +118,8 @@ int wmain(int argc,wchar_t** argv){
         check(!amdSingle.dualSr&&amdSingle.enableSr,"a non-NVIDIA adapter keeps the single FSR pass when the second pass needs NVIDIA");
         // FSR skips still images, so a double SR with an FSR pass keeps one pass there.
         s.dualSrQuality=kVideoSrFsr;check(!describe(s,1280,720,nullptr,true,true).dualSr,"no double SR with FSR on a still image");
-        s.videoSrQuality=0;s.dualSrQuality=0;check(describe(s,1280,720,nullptr,true,true).dualSr,"DLSS SR double SR on a still image");
+        s.videoSrQuality=0;s.dualSrQuality=0;
+        check(!describe(s,1280,720,nullptr,true,true).dualSr,"legacy DLSS SR double SR keeps one pass on a still image (it is FSR now, and FSR skips stills)");
         EnhancementSettings ss;ss.sr=true;ss.videoSrQuality=17;ss.srTarget=SrTarget::Uhd4K;ss.srOutput=SrOutput::Qhd;
         const auto sd=describe(ss,1280,720);
         check(sd.enableSr&&!sd.dualSr&&sd.srOutputWidth==3840&&sd.workWidth==2560&&sd.workHeight==1440,"high bitrate supersample: SR to 4K, shrink to 1440p");

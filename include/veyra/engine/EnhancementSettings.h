@@ -81,7 +81,9 @@ inline constexpr uint32_t kExportBitrateChoices[]={0,6,10,16,24,40,60,100,150,20
 inline constexpr size_t kExportBitrateChoiceCount=sizeof(kExportBitrateChoices)/sizeof(kExportBitrateChoices[0]);
 inline constexpr const wchar_t* kExportBitrateLabels[]={L"自动 · 恒定质量",L"6 Mbps",L"10 Mbps",L"16 Mbps",L"24 Mbps",L"40 Mbps",L"60 Mbps",L"100 Mbps",L"150 Mbps",L"200 Mbps"};
 inline size_t exportBitrateIndex(uint32_t mbps){for(size_t i=0;i<kExportBitrateChoiceCount;++i)if(kExportBitrateChoices[i]==mbps)return i;return 0;}
-// videoSrQuality values: 0 = DLSS SR, 1..4 = RTX video SR quality steps,
+// videoSrQuality values: 0 = legacy DLSS SR (a value this fork no longer builds:
+// it runs as FSR, mapped where settings become a graph - see restoredVideoSrQuality),
+// 1..4 = RTX video SR quality steps,
 // 5 = AMD FSR upscaling (vendor neutral; verified on an NVIDIA adapter).
 inline constexpr uint32_t kVideoSrFsr=5;
 // PushFPS: 6 = NVIDIA Image Scaling (NIS 1.0.3, MIT; pipeline/NisPass.h), a spatial
@@ -111,6 +113,11 @@ constexpr bool validVideoSrQuality(uint32_t q){return q<=kVideoSrNis||vfxVideoSr
 constexpr bool vendorNeutralVideoSr(uint32_t q){return q==kVideoSrFsr||q==kVideoSrNis;}
 // DLSS SR and FSR are temporal: they read the SR motion source. RTX Video SR is spatial.
 constexpr bool temporalVideoSr(uint32_t q){return q==0||q==kVideoSrFsr;}
+// A saved quality 0 asked for the DLSS SR this fork no longer builds (stage C2b):
+// it runs as FSR. Mapped where settings become a graph (describeStages) and in
+// every settings-versus-graph comparison; the stored value stays 0, like the
+// legacy VFG backend remaps to PushFlow.
+constexpr uint32_t restoredVideoSrQuality(uint32_t q){return q==0?kVideoSrFsr:q;}
 inline constexpr uint32_t kVfxVideoSrQualities[]={16,17,18,19,21,23};
 constexpr VideoSrFamily videoSrFamily(uint32_t q){
     return q>=16&&q<=19?VideoSrFamily::HighBitrate:q==21||q==23?VideoSrFamily::Streaming:VideoSrFamily::Standard;

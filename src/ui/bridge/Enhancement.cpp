@@ -74,9 +74,12 @@ void QmlPlayerBridge::setDualSrQuality(int quality){
     s.dualSrQuality=uint32_t(quality);if(impl_->commit(s))emit settingsChanged();
 }
 // Algorithm ids of the SR lists: "rtx" standard, "rtx-hb" high bitrate and
-// "rtx-st" streaming RTX Video SR (each with tiers 1 low .. 4 ultra); DLSS SR
-// and FSR keep their numeric ids.
+// "rtx-st" streaming RTX Video SR (each with tiers 1 low .. 4 ultra); FSR keeps
+// its numeric id, and a legacy DLSS SR value maps onto it.
 QString QmlPlayerBridge::srAlgorithmOf(int quality) const {
+    // A legacy DLSS SR (0) is no longer a backend this fork builds: it runs as
+    // FSR, so the row shows (and a tier pick stores) FSR, not an absent choice.
+    if(quality==0)return QStringLiteral("5");
     if(quality<0||!engine::rtxVideoSr(unsigned(quality)))return QString::number(quality);
     switch(engine::videoSrFamily(unsigned(quality))){
     case engine::VideoSrFamily::HighBitrate:return QStringLiteral("rtx-hb");

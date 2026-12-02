@@ -94,7 +94,7 @@ bool mixedDualSr(const EnhanceGraphDesc& d){
     return d.dualSr&&(!engine::rtxVideoSr(d.videoSrQuality)||!engine::rtxVideoSr(d.dualSrQuality));
 }
 const char* srRuntimeName(uint32_t quality){
-    return quality==0?"dlss":quality==engine::kVideoSrFsr?"fsr":quality==engine::kVideoSrNis?"nis":engine::vfxVideoSr(quality)?"video-effects":"ngx";
+    return quality==engine::kVideoSrFsr?"fsr":quality==engine::kVideoSrNis?"nis":engine::vfxVideoSr(quality)?"video-effects":"ngx";
 }
 
 // N1 packed capture ingress helpers. Codes match pipeline::packedInputCode:
@@ -805,8 +805,8 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if (!initNgxFeatures()) return false;
     failedBackend_=engine::FailedBackend::Infrastructure;
     if(desc_.hdrWorking()){
-        const bool finalTemporal=fsrSrBackend_||(srBackend_&&srBackend_->created());
-        const bool firstTemporal=firstFsrSrBackend_||(firstDlssSrBackend_&&firstDlssSrBackend_->created());
+        const bool finalTemporal=fsrSrBackend_;
+        const bool firstTemporal=firstFsrSrBackend_;
         if(finalTemporal&&!createSignedHdrRestore(srHdrRestore_,workW_,workH_))return false;
         if(firstTemporal&&!createSignedHdrRestore(firstSrHdrRestore_,desc_.firstSrWidth,desc_.firstSrHeight))return false;
     }
@@ -1495,7 +1495,6 @@ bool EnhanceGraph::initNgxFeatures()
     ngxParams_ = coreHost_->allocateParameters(st);
     if (ngxParams_ == nullptr) return false;
 
-    srBackend_ = std::make_unique<ngx::DlssSrBackend>();
     if(desc_.convertVideoHdr()){
         auto* list=ring_.acquire(0,st);if(!list)return false;
         failedBackend_=engine::FailedBackend::VideoHdr;
@@ -1596,14 +1595,9 @@ bool EnhanceGraph::initNgxFeatures()
         }
         failedBackend_=engine::FailedBackend::Infrastructure;
     }
-    const bool dlssFinal=desc_.finalSrQuality()==0,dlssFirst=desc_.firstSrRuns(0);
-    if (srEnabled_ && !desc_.noFeatures && (dlssFinal||dlssFirst||ngxVideoSrPass(desc_))) {
-        // DLSS SR: the final pass reads the source, or under double SR the reduced
-        // first result; a first DLSS pass enlarges the source into the first result.
-        ngx::DlssSrBackend::CreateDesc sd{};
-        sd.inputWidth = desc_.dualSr?srInW_:srcW_; sd.inputHeight = desc_.dualSr?srInH_:srcH_;
-        sd.outputWidth = workW_; sd.outputHeight = workH_;
-        sd.perfQuality = 1; sd.enableOutputSubrects = false; sd.model = desc_.dlssSrModel;
+    if (srEnabled_ && !desc_.noFeatures && ngxVideoSrPass(desc_)) {
+        // RTX Video SR: the final pass reads the source, or under double SR the
+        // reduced first result; a first pass enlarges the source into the first result.
         ID3D12GraphicsCommandList* list = ring_.acquire(0, st);
         if (list == nullptr) { failedBackend_=engine::FailedBackend::Infrastructure; return false; }
         failedBackend_=engine::FailedBackend::Sr;
@@ -1617,20 +1611,6 @@ bool EnhanceGraph::initNgxFeatures()
                 veyra::log::info("dual-sr","SDK create key shared; two ordered evaluations with separate textures");
             }
             if(firstVideoSrBackend_&&videoSrBackend_&&firstVideoSrBackend_->identity()==videoSrBackend_->identity()){veyra::log::error("dual-sr","runtime aliased the independent feature handles");return false;}
-        }
-        if(dlssFinal&&(!srBackend_->create(*coreHost_, list, ngxParams_, sd, st) || !srBackend_->created())) {
-            veyra::log::error("graph", "SR create failed");
-            return false;
-        }
-        if(dlssFirst){
-            // Its own feature and history: the two DLSS SR passes differ in size.
-            ngx::DlssSrBackend::CreateDesc first=sd;
-            first.inputWidth=srcW_;first.inputHeight=srcH_;first.outputWidth=desc_.firstSrWidth;first.outputHeight=desc_.firstSrHeight;
-            firstDlssSrBackend_=std::make_unique<ngx::DlssSrBackend>();
-            if(!firstDlssSrBackend_->create(*coreHost_,list,ngxParams_,first,st)||!firstDlssSrBackend_->created()){
-                veyra::log::error("dual-sr","first DLSS SR create failed");
-                return false;
-            }
         }
         failedBackend_=engine::FailedBackend::Infrastructure;
         if(!ring_.submitAndSignal(0)||!ring_.waitIdle())return false;
@@ -3292,15 +3272,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         const double deltaMs=(prevPtsMs_>=0.0&&ptsMs>prevPtsMs_)?(ptsMs-prevPtsMs_):16.6;
         auto readable=[&](std::initializer_list<ID3D12Resource*> resources){for(auto* r:resources)tracker_.transition(list,r,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);};
         auto written=[&](ID3D12Resource* output){tracker_.uavBarrier(list,output);tracker_.transition(list,output,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);};
-        auto dlss=[&](ngx::DlssSrBackend& backend,ID3D12Resource* color,ID3D12Resource* motion,ID3D12Resource* output)->bool{
-            auto& restore=output==firstSrLinear_.Get()?firstSrHdrRestore_:srHdrRestore_;
-            auto* target=restore.raw?restore.raw.Get():output;
-            readable({color,motion,fsrSrDepth_.Get()});tracker_.transition(list,target,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-            ngx::DlssSrBackend::EvalDesc ed{};
-            ed.color=color;ed.output=target;ed.depth=fsrSrDepth_.Get();ed.motionVectors=motion;ed.reset=reset;
-            if(!backend.evaluate(list,ngxParams_,ed,st)){failedBackend_=engine::FailedBackend::Sr;veyra::log::error("dual-sr","DLSS SR evaluate failed");return false;}
-            finishTemporalOutput(list,restore,output);return true;
-        };
         auto fsr=[&](gfx::FsrSrBackend& backend,ID3D12Resource* color,ID3D12Resource* motion,ID3D12Resource* output,uint32_t inW,uint32_t inH,uint32_t outW,uint32_t outH)->bool{
             const bool first=output==firstSrLinear_.Get();
             auto& restore=first?firstSrHdrRestore_:srHdrRestore_;
@@ -3325,8 +3296,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
                 const float copy[8]={uintBits(srcW_),uintBits(srcH_),uintBits(srcW_),uintBits(srcH_),0,0,0,0};
                 blitPass_.bind(list,copy,gpuHandleOf(blitPass_,22).ptr,gpuHandleOf(blitPass_,25).ptr);
                 list->Dispatch((srcW_+15)/16,(srcH_+15)/16,1);written(firstSrLinear_.Get());
-            }else if(firstDlssSrBackend_){
-                if(!dlss(*firstDlssSrBackend_,input,validMotion?firstSrFlow_.Get():zero,firstSrLinear_.Get()))return false;
             }else if(firstFsrSrBackend_&&firstFsrSrBackend_->created()){
                 auto* motion=fsrSourceMotion(haveFlow);
                 if(!fsr(*firstFsrSrBackend_,input,motion?motion:zero,firstSrLinear_.Get(),srcW_,srcH_,desc_.firstSrWidth,desc_.firstSrHeight))return false;
@@ -3338,9 +3307,7 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         // 3. Reduction -> work texture.
         if(engine::rtxVideoSr(desc_.dualSrQuality)){if(!finalVideoSr())return false;}
         else{
-            if(desc_.dualSrQuality==0&&srBackend_&&srBackend_->created()){
-                if(!dlss(*srBackend_,srPrescaled_.Get(),validMotion?baseFlow_.Get():zero,workRgba_.Get()))return false;
-            }else if(desc_.dualSrQuality==engine::kVideoSrFsr&&fsrSrBackend_&&fsrSrBackend_->created()){
+            if(desc_.dualSrQuality==engine::kVideoSrFsr&&fsrSrBackend_&&fsrSrBackend_->created()){
                 if(!fsr(*fsrSrBackend_,srPrescaled_.Get(),validMotion?secondSrFlow_.Get():zero,workRgba_.Get(),srInW_,srInH_,workW_,workH_))return false;
             }else{failedBackend_=engine::FailedBackend::Sr;veyra::log::error("dual-sr","second SR pass has no backend");return false;}
             ++metrics_.srEvaluateCount;
@@ -3352,7 +3319,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
     // diagnostics); a first pass with nothing to enlarge is a copy.
     auto dualPassReady=[&](uint32_t quality,bool first)->bool{
         if(first&&!desc_.firstSrEnlarges()&&!engine::ngxVideoSr(quality))return true;
-        if(quality==0)return first?(firstDlssSrBackend_&&firstDlssSrBackend_->created()):(srBackend_&&srBackend_->created());
         if(quality==engine::kVideoSrFsr)return first?(firstFsrSrBackend_&&firstFsrSrBackend_->created()):(fsrSrBackend_&&fsrSrBackend_->created());
         if(engine::vfxVideoSr(quality))return first?firstVfxSrBackend_!=nullptr:vfxSrBackend_!=nullptr;
         return first?(firstVideoSrBackend_||videoSrBackend_):videoSrBackend_!=nullptr;
@@ -3392,25 +3358,6 @@ bool EnhanceGraph::process(const AVFrame* frame, double ptsMs, bool reset, Frame
         gpuTimer_.mark(list,GpuStage::Sr,true);
     } else if(!mixed&&srEnabled_&&(videoSrBackend_||vfxSrBackend_)){
         if(!runVideoSr())return false;
-    } else if (!mixed && srEnabled_ && srBackend_ && srBackend_->created()) {
-        gpuTimer_.mark(list,GpuStage::Sr);
-        auto* target=srHdrRestore_.raw?srHdrRestore_.raw.Get():workRgba_.Get();
-        tracker_.transition(list,target,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
-        ngx::DlssSrBackend::EvalDesc ed{};
-        ed.color = srStageInput();
-        tracker_.transition(list,ed.color,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-        ed.output = target;
-        ed.depth = nrZeroDepth_.Get();
-        ed.motionVectors = haveFlow&&desc_.srUsesFlow()?baseFlow_.Get():nrZeroMotion_.Get();
-        if(desc_.srMotionProbe)ed.motionVectors=desc_.srMotionProbe;
-        ed.reset = reset;
-        if (!srBackend_->evaluate(list, ngxParams_, ed, st)) {
-            failedBackend_=engine::FailedBackend::Sr;
-            veyra::log::error("graph", "sr evaluate failed");
-            return false;
-        }
-        ++metrics_.srEvaluateCount;gpuTimer_.mark(list,GpuStage::Sr,true);
-        finishTemporalOutput(list,srHdrRestore_,workRgba_.Get());
     } else if(!mixed&&srEnabled_&&nisPass_&&workRgba_.Get()!=srStageInput()) {
         // PushFPS: NVIDIA Image Scaling, spatial (no motion, no history).
         gpuTimer_.mark(list,GpuStage::Sr);
@@ -4192,7 +4139,7 @@ bool EnhanceGraph::resolveGeneration(FrameOutputs& out)
 uint64_t EnhanceGraph::failedNgxResult() const {
     switch(failedBackend_) {
     case engine::FailedBackend::Nr:return nrResult_;
-    case engine::FailedBackend::Sr:return srBackend_?srBackend_->createResult():0;
+    case engine::FailedBackend::Sr:return 0;
     case engine::FailedBackend::Fg:return 0; // every remaining provider reports through its own status
     default:return 0;
     }
@@ -4242,8 +4189,7 @@ bool EnhanceGraph::applySettings(const engine::EnhancementSettings& s){
     if((desc_.enableNr&&s.nrRuntime!=desc_.nrRuntime)||
        (desc_.enableFg&&(std::max(2u,s.multiplier)!=desc_.fgMultiplier||s.frameGenerationBackend!=desc_.frameGenerationBackend||
         (desc_.frameGenerationBackend==engine::FrameGenerationBackend::PushFlow&&s.vfgQuality!=desc_.vfgQuality)))||
-       (desc_.enableSr&&(s.videoSrQuality!=desc_.videoSrQuality||
-         ((desc_.videoSrQuality==0||(desc_.dualSr&&desc_.dualSrQuality==0))&&s.dlssSrModel!=desc_.dlssSrModel))))return false;
+       (desc_.enableSr&&engine::restoredVideoSrQuality(s.videoSrQuality)!=desc_.videoSrQuality))return false;
     // The colour master switch changes the graph shape (tables + shader branch)
     // and must rebuild; every other colour field is a live uniform update.
     if(s.color.enabled!=desc_.color.enabled)return false;
@@ -4471,8 +4417,6 @@ void EnhanceGraph::shutdown()
     vfxSrBackend_.reset();firstVfxSrBackend_.reset();
     if(videoHdrBackend_)featuresReleased=videoHdrBackend_->release()&&featuresReleased;
     videoHdrBackend_.reset();videoHdrInput_.Reset();videoHdrOutput_.Reset();
-    if (srBackend_) featuresReleased=srBackend_->release()&&featuresReleased;
-    if(firstDlssSrBackend_){featuresReleased=firstDlssSrBackend_->release()&&featuresReleased;firstDlssSrBackend_.reset();}
 
     // NVOF teardown in THREE phases (ownership rule proven by t10-L0-r2):
     // a. unregisterAll() while the textures are still alive;
@@ -4621,7 +4565,6 @@ void EnhanceGraph::shutdown()
     upLuma_[1].Reset();
     nvofOutFence_.Reset();
     nvof_.reset();
-    srBackend_.reset();
     nrAdapter_.reset();
     coreHost_.reset();
     gpuTimer_.close();initialized_ = false;

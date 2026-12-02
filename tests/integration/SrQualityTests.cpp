@@ -371,7 +371,7 @@ int capabilities(const std::filesystem::path& directory){
     ring.shutdown();ctx.shutdown();std::cout<<"DUAL_CAPABILITIES cases="<<cases<<" passed="<<ok<<std::endl;return ok?0:1;
 }
 // Double SR with DLSS SR / FSR passes (user 2026-11-08). Settings for one pair;
-// unlike vsr(), quality 0 here is DLSS SR.
+// unlike vsr(), quality 0 here is a legacy DLSS SR preset the graph runs as FSR.
 engine::EnhancementSettings mixed(unsigned first,unsigned second,pipeline::SrTarget target,pipeline::SrPrescale reduce,pipeline::SrTarget secondTarget,bool flow){
     engine::EnhancementSettings s;s.nr=false;s.sr=true;s.multiplier=1;s.videoSrQuality=first;s.srTarget=target;
     s.dualSrEnabled=true;s.dualSrQuality=second;s.srPrescale=reduce;s.dualSrTarget=secondTarget;
@@ -420,7 +420,7 @@ int any(const std::filesystem::path& directory,bool onlyHdr=false,bool onlySdr=f
         }
     }
     if(!onlyHdr&&first<0){
-        // A 4K source at the 4K base target: the first DLSS SR pass has nothing to enlarge.
+        // A 4K source at the 4K base target: the first pass (a legacy DLSS SR preset, run as FSR) has nothing to enlarge.
         const auto copy=run(ctx,ring,uhd.get(),false,mixed(0,0,SrTarget::Uhd4K,SrPrescale::P1080,SrTarget::Uhd4K,false),false,false,false,3,true);
         double worst=0;bool sized=copy.ok&&copy.firstLinear.width==3840&&copy.firstLinear.height==2160;
         for(size_t p=0;sized&&p<size_t(3840)*2160;++p)for(unsigned c=0;c<3;++c)

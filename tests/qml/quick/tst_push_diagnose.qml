@@ -102,7 +102,7 @@ Item {
             veyra.sourceHeight = 1080
             diag.screenHighOverride = 1440
             veyra.srEnabled = false; veyra.videoSrQuality = 2; veyra.srTargetIndex = 2
-            veyra.srBackendChoices = [{id: "0", label: "DLSS SR", disabled: true}, {id: "rtx", label: "RTX", disabled: true},
+            veyra.srBackendChoices = [{id: "rtx", label: "RTX", disabled: true},
                                       {id: "5", label: "FSR 3.1 / 4"}, {id: "6", label: "NVIDIA Image Scaling (NIS)"}]
             open()
             compare(ids(), ["upscale-off"])

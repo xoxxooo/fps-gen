@@ -381,7 +381,7 @@ Item {
             verify(!veyra.srEnabled)
             compare(veyra.videoSrQuality, 2, "switching off changes nothing else")
             // An AMD card: the NVIDIA upscalers cannot run, so FSR is taken; a 1440p screen gets a 1440p target.
-            veyra.srBackendChoices = [{id: "0", label: "DLSS SR", disabled: true}, {id: "rtx", label: "RTX", disabled: true},
+            veyra.srBackendChoices = [{id: "rtx", label: "RTX", disabled: true},
                                       {id: "5", label: "FSR 3.1 / 4"}, {id: "6", label: "NVIDIA Image Scaling (NIS)"}]
             quick.screenHighOverride = 1440
             // The bridge answers "sr" for the upscaler chosen now, which this card cannot run: the row is for
@@ -406,7 +406,7 @@ Item {
             compare(veyra.srTargetIndex, 3)
             veyra.srEnabled = false
             // No upscaler at all: the switch cannot be turned on, and nothing is set.
-            veyra.srBackendChoices = [{id: "0", label: "DLSS SR", disabled: true}, {id: "6", label: "NIS", disabled: true, note: "needs a hardware card"}]
+            veyra.srBackendChoices = [{id: "6", label: "NIS", disabled: true, note: "needs a hardware card"}]
             verify(!quick.upscalePossible && !sw.enabled)
             compare(row.hint, "needs a hardware card", "why nothing can run is said")
             quick.setUpscale(true)

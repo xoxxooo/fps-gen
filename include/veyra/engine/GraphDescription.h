@@ -125,26 +125,37 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     }
     std::optional<EnhancementSettings> exportSettings;
     if(request.exportJob)exportSettings=freezeExportSettings(savedSettings);
-    // This fork ships no NVIDIA-hosted frame generation: a setting that still
-    // asks for one of the removed backends (a saved preset) is remapped here,
-    // in this one place, before any stage reads it.
+    // This fork ships no NVIDIA-hosted frame generation and no DLSS SR: a setting
+    // that still asks for one of the removed backends (a saved preset) is remapped
+    // here, in this one place, before any stage reads it.
     //   VFG  -> PushFlow: its tiers are 0-2 and it interpolates up to 4X, so the
     //           VFG choices carry over clamped.
     //   DLSS -> FSR 4 ML,  ANR -> FSR 4 ML: both were 2X-or-more on the NVIDIA
     //           provider and FSR's frame generation is 2X, so the multiplier is
     //           clamped to 2. A GPU without FSR 4 falls back through
     //           restoredFrameGenerationBackend before it ever gets here.
+    //   DLSS SR (quality 0) -> FSR: the pass runs on every adapter; the stored
+    //           value stays 0, so every reader of a preset sees what was saved.
     std::optional<EnhancementSettings> legacyFg;
     const auto requestedBackend=(exportSettings?*exportSettings:savedSettings).frameGenerationBackend;
-    if(requestedBackend==FrameGenerationBackend::Vfg||requestedBackend==FrameGenerationBackend::Dlss||requestedBackend==FrameGenerationBackend::Anr){
+    const bool legacyFgBackend=requestedBackend==FrameGenerationBackend::Vfg||requestedBackend==FrameGenerationBackend::Dlss||requestedBackend==FrameGenerationBackend::Anr;
+    const bool legacyDlssSr=(exportSettings?*exportSettings:savedSettings).videoSrQuality==0||
+        (exportSettings?*exportSettings:savedSettings).dualSrQuality==0;
+    if(legacyFgBackend||legacyDlssSr){
         legacyFg=exportSettings?*exportSettings:savedSettings;
-        if(requestedBackend==FrameGenerationBackend::Vfg){
-            legacyFg->frameGenerationBackend=FrameGenerationBackend::PushFlow;
-            legacyFg->multiplier=std::min(legacyFg->multiplier,4u);
-            legacyFg->vfgQuality=std::min(legacyFg->vfgQuality,2u);
-        }else{
-            legacyFg->frameGenerationBackend=FrameGenerationBackend::Fsr4;
-            legacyFg->multiplier=std::min(legacyFg->multiplier,2u);
+        if(legacyFgBackend){
+            if(requestedBackend==FrameGenerationBackend::Vfg){
+                legacyFg->frameGenerationBackend=FrameGenerationBackend::PushFlow;
+                legacyFg->multiplier=std::min(legacyFg->multiplier,4u);
+                legacyFg->vfgQuality=std::min(legacyFg->vfgQuality,2u);
+            }else{
+                legacyFg->frameGenerationBackend=FrameGenerationBackend::Fsr4;
+                legacyFg->multiplier=std::min(legacyFg->multiplier,2u);
+            }
+        }
+        if(legacyDlssSr){
+            legacyFg->videoSrQuality=restoredVideoSrQuality(legacyFg->videoSrQuality);
+            legacyFg->dualSrQuality=restoredVideoSrQuality(legacyFg->dualSrQuality);
         }
     }
     const auto& settings=legacyFg?*legacyFg:(exportSettings?*exportSettings:savedSettings);
@@ -209,7 +220,7 @@ inline pipeline::ResolutionPlan describeStages(const StageRequest& request,const
     desc.enableFg=request.fg&&(request.exportJob
         ? exportFrameGenerationSupported(settings.frameGenerationBackend,request.nvidiaAdapter)
         : request.nvidiaAdapter||crossVendorFrameGeneration(settings.frameGenerationBackend));
-    desc.fgMultiplier=legacyFg?(requestedBackend==FrameGenerationBackend::Vfg?std::min(request.fgMultiplier,4u):std::min(request.fgMultiplier,2u)):request.fgMultiplier;
+    desc.fgMultiplier=legacyFgBackend?(requestedBackend==FrameGenerationBackend::Vfg?std::min(request.fgMultiplier,4u):std::min(request.fgMultiplier,2u)):request.fgMultiplier;
     desc.videoSrQuality=settings.videoSrQuality;
     desc.dlssSrModel=settings.dlssSrModel;
     describeNrLayers(settings,desc);

@@ -438,7 +438,7 @@ QtObject {
     property int srOutput: 0
     property string srStageSummary: ""
     property string srStageNote: ""
-    property var srBackendChoices: [{id: "0", label: "DLSS SR"}, {id: "rtx", label: "RTX"}, {id: "5", label: "FSR 3.1"},
+    property var srBackendChoices: [{id: "rtx", label: "RTX"}, {id: "5", label: "FSR 3.1"},
                                     {id: "6", label: "NVIDIA Image Scaling (NIS)"}]
     function srAlgorithmOf(q) { return q >= 1 && q <= 4 ? "rtx" : String(q) }
     function srTierOf(q) { return q >= 1 && q <= 4 ? q : 0 }

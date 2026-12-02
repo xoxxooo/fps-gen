@@ -112,15 +112,18 @@ int main(){
     }
     {
         engine::EnhancementSettings s;s.nr=s.sr=true;s.multiplier=2;
-        check(engine::disableUnsupportedNvidiaEffects(s,false)&&!s.nr&&!s.sr&&s.multiplier==1,"unsupported NVIDIA effects are removed from actual settings");
+        check(engine::disableUnsupportedNvidiaEffects(s,false)&&!s.nr&&s.sr&&s.multiplier==1,
+              "unsupported NVIDIA effects are removed from actual settings; the legacy DLSS SR survives, it runs as FSR");
         s.nr=s.sr=true;s.multiplier=2;s.frameGenerationBackend=engine::FrameGenerationBackend::XeSS;
-        check(engine::disableUnsupportedNvidiaEffects(s,false)&&!s.nr&&!s.sr&&s.multiplier==2,"non-NVIDIA normalization retains independently selected XeSS");
+        check(engine::disableUnsupportedNvidiaEffects(s,false)&&!s.nr&&s.sr&&s.multiplier==2,
+              "non-NVIDIA normalization retains independently selected XeSS and the legacy DLSS SR (it runs as FSR)");
         s.nr=true;check(!engine::disableUnsupportedNvidiaEffects(s,true)&&s.nr,"NVIDIA capability normalization retains supported effects");
         // AMD adapters keep NR (lmxxf runtime) and move NR motion to AMD flow;
-        // DLSS SR/FG are still removed. Field log 2026-10-05 (RX 9070 XT): NR
-        // was silently normalized off and AMD NR never ran.
+        // the removed DLSS FG backend is still removed, and the legacy DLSS SR
+        // value survives because it runs as FSR. Field log 2026-10-05 (RX 9070 XT):
+        // NR was silently normalized off and AMD NR never ran.
         s=engine::EnhancementSettings{};s.nr=s.sr=true;s.multiplier=2;s.nrRuntime=engine::NrRuntime::LmxxfAmd;
-        check(engine::disableUnsupportedNvidiaEffects(s,false,true)&&s.nr&&!s.sr&&s.multiplier==1&&
+        check(engine::disableUnsupportedNvidiaEffects(s,false,true)&&s.nr&&s.sr&&s.multiplier==1&&
               s.opticalFlowBackend==engine::OpticalFlowBackend::AmdFidelityFx,"AMD normalization keeps NR on the AMD runtime with AMD flow");
         // FSR is the AMD default SR backend. Normalization keeps an enabled FSR
         // SR and must never switch a disabled one on (2.1.0: SR could not be
@@ -130,7 +133,8 @@ int main(){
         s.sr=true;
         check(!engine::disableUnsupportedNvidiaEffects(s,false,true)&&s.sr,"AMD normalization keeps enabled FSR SR");
         s.videoSrQuality=0;
-        check(engine::disableUnsupportedNvidiaEffects(s,false,true)&&!s.sr,"AMD normalization removes DLSS SR");
+        check(!engine::disableUnsupportedNvidiaEffects(s,false,true)&&s.sr,
+              "AMD normalization keeps the legacy DLSS SR: it runs as FSR (describeStages remaps it)");
         s=engine::EnhancementSettings{};s.sr=true;s.videoSrQuality=engine::kVideoSrFsr;s.multiplier=2;s.frameGenerationBackend=engine::FrameGenerationBackend::Fsr;
         check(!engine::nvidiaOnlyStagesRequested(false,s.sr,true,s,true),"FSR SR and FSR frame generation are not NVIDIA-only stages");
         s.videoSrQuality=2;

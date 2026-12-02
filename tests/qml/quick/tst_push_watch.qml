@@ -78,7 +78,7 @@ Item {
             compare(veyra.videoSrQuality, 2, "an upscaler the card runs is kept")
             control("watch-sharp").toggled(false)
             verify(!veyra.srEnabled)
-            veyra.srBackendChoices = [{id: "0", label: "DLSS SR", disabled: true}, {id: "rtx", label: "RTX", disabled: true},
+            veyra.srBackendChoices = [{id: "rtx", label: "RTX", disabled: true},
                                       {id: "5", label: "FSR 3.1 / 4"}, {id: "6", label: "NVIDIA Image Scaling (NIS)"}]
             // The bridge answers "sr" for the upscaler chosen now, which this card cannot run.
             const wasCaps = veyra.effectCapabilities

@@ -13,10 +13,12 @@ t.check(!U.gains(0, 2160) && !U.gains(undefined, 2160) && !U.gains(null, 2160) &
 t.check(!U.gains(1080, 0) && !U.gains(1080, undefined) && !U.gains(1080, NaN) && !U.gains(1080, -5), 'nor is a screen not known')
 
 // The choices as the bridge gives them: an NVIDIA card, an AMD card, an Intel card, nothing.
-const nvidia = [{ id: '0', label: 'DLSS SR', disabled: false }, { id: 'rtx', label: 'RTX', disabled: false }, { id: 'rtx-hb', label: 'RTX HB', disabled: false },
+// The bridge offers no DLSS SR: that backend is removed, and a saved value 0
+// runs as FSR, which is what method() falls back to below.
+const nvidia = [{ id: 'rtx', label: 'RTX', disabled: false }, { id: 'rtx-hb', label: 'RTX HB', disabled: false },
                 { id: 'rtx-st', label: 'RTX ST', disabled: false }, { id: '5', label: 'FSR 3.1', disabled: false }, { id: '6', label: 'NIS', disabled: false }]
 const amd = nvidia.map(o => Object.assign({}, o, { disabled: !(o.id === '5' || o.id === '6') }))
-amd[4].label = 'FSR 3.1 / 4'
+amd[3].label = 'FSR 3.1 / 4'
 const shaderOnly = nvidia.map(o => Object.assign({}, o, { disabled: o.id !== '6' }))
 const none = nvidia.map(o => Object.assign({}, o, { disabled: true }))
 
@@ -25,9 +27,9 @@ t.same(U.offered(null), [], 'no list, nothing offered')
 t.same(U.offered([null, {}, { id: 7 }, { id: '', disabled: false }, { id: 'x' }]).map(o => o.id), ['x'], 'entries that are not choices are left out')
 
 t.same(U.method(nvidia, 'rtx'), 'rtx', 'the upscaler already chosen is kept when the card runs it')
-t.same(U.method(nvidia, '0'), '0', 'DLSS SR is kept on a card that runs it')
+t.same(U.method(nvidia, '0'), '5', 'a legacy DLSS SR value is no longer offered: it runs as FSR')
 t.same(U.method(amd, 'rtx'), '5', 'an AMD card gets FSR in place of an NVIDIA upscaler')
-t.same(U.method(amd, '0'), '5', 'and in place of DLSS SR')
+t.same(U.method(amd, '0'), '5', 'and an AMD card gets FSR in place of a legacy DLSS SR value')
 t.same(U.method(amd, '6'), '6', 'NVIDIA Image Scaling chosen on an AMD card is kept: it is a shader')
 t.same(U.method(shaderOnly, 'rtx'), '6', 'without FSR, NVIDIA Image Scaling')
 t.same(U.method(none, 'rtx'), '', 'nothing to run: no upscaler')

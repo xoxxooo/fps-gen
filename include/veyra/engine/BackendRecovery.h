@@ -28,8 +28,10 @@ inline bool disableUnsupportedNvidiaEffects(EnhancementSettings& settings,bool n
     // normalization; every other SR backend is NGX-only. It survives only when
     // the user turned SR on: FSR is the AMD default backend, so assigning the
     // backend test here switched SR on at every graph build (2.1.0 field
-    // report: SR could not be turned off on AMD).
-    settings.sr=settings.sr&&vendorNeutralVideoSr(settings.videoSrQuality);
+    // report: SR could not be turned off on AMD). A legacy DLSS SR (quality 0)
+    // survives too: it runs as FSR, remapped where settings become a graph
+    // (describeStages), so it counts as vendor-neutral here.
+    settings.sr=settings.sr&&(settings.videoSrQuality==0||vendorNeutralVideoSr(settings.videoSrQuality));
     if(settings.frameGenerationBackend==FrameGenerationBackend::Dlss)settings.multiplier=1;
     return settings!=before;
 }
@@ -37,9 +39,11 @@ inline bool disableUnsupportedNvidiaEffects(EnhancementSettings& settings,bool n
 // the AMD runtime, SR other than FSR, and frame generation other than the
 // cross-vendor XeSS/FSR providers. The removed NVIDIA VFG backend no longer
 // names an NVIDIA-only stage: a setting that still asks for it runs as
-// PushFlow (describeStages remaps it), so it counts as cross-vendor here.
+// PushFlow (describeStages remaps it), so it counts as cross-vendor here. The
+// removed DLSS SR does the same: a saved quality 0 runs as FSR, so it is not
+// an NVIDIA-only request.
 inline bool nvidiaOnlyStagesRequested(bool nr,bool sr,bool fg,const EnhancementSettings& settings,bool amdNr){
-    return (nr&&!amdNr)||(sr&&!vendorNeutralVideoSr(settings.videoSrQuality))||
+    return (nr&&!amdNr)||(sr&&settings.videoSrQuality!=0&&!vendorNeutralVideoSr(settings.videoSrQuality))||
         (fg&&!crossVendorFrameGeneration(settings.frameGenerationBackend)&&
          settings.frameGenerationBackend!=FrameGenerationBackend::Vfg);
 }
@@ -86,8 +90,10 @@ inline bool disableFailedBackend(EnhancementSettings& settings,FailedBackend bac
         break;
     case FailedBackend::OpticalFlow:
         settings.nr=false;settings.multiplier=1;
-        // DLSS SR as the base or the second of a double SR.
-        if(!settings.videoSrQuality||(settings.dualSrEnabled&&!settings.dualSrQuality))settings.sr=false;
+        // The temporal SR backends this fork builds (FSR, and the legacy DLSS
+        // SR value 0 that runs as FSR) reset their accumulation on failed flow
+        // and reconstruct with zero guidance, so a flow failure never turns
+        // SR off; RTX Video SR is spatial.
         break;
     default:return false;
     }
