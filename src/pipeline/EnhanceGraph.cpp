@@ -805,8 +805,8 @@ bool EnhanceGraph::initialize(const EnhanceGraphDesc& desc)
     if (!initNgxFeatures()) return false;
     failedBackend_=engine::FailedBackend::Infrastructure;
     if(desc_.hdrWorking()){
-        const bool finalTemporal=fsrSrBackend_;
-        const bool firstTemporal=firstFsrSrBackend_;
+        const bool finalTemporal=fsrSrBackend_!=nullptr;
+        const bool firstTemporal=firstFsrSrBackend_!=nullptr;
         if(finalTemporal&&!createSignedHdrRestore(srHdrRestore_,workW_,workH_))return false;
         if(firstTemporal&&!createSignedHdrRestore(firstSrHdrRestore_,desc_.firstSrWidth,desc_.firstSrHeight))return false;
     }
