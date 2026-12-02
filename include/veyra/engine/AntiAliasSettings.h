@@ -95,6 +95,9 @@ inline bool readAntiAlias(std::istream& in, AntiAliasSettings& a) {
     if (!(in >> enabled >> method >> quality >> a.mlaaThreshold >> a.mlaaStrength >> temporal >> a.historyWeight >> a.historyRejection)) return false;
     if (enabled < 0 || enabled > 1 || method < 0 || method > 3 || quality < 0 || quality > 255 || temporal < 0 || temporal > 2) return false;
     a.enabled = enabled != 0;
+    // Reading stays faithful, including the legacy DLAA value (3): a library keeps what it
+    // was written with, so an older PushFPS reads the same file. The graph's staging maps
+    // it (describeAntiAlias), the same single place frame generation remaps VFG.
     a.method = static_cast<AntiAliasMethod>(method);
     a.quality = static_cast<uint8_t>(quality);
     a.temporal = static_cast<AntiAliasTemporal>(temporal);

@@ -44,10 +44,18 @@ inline void describeNrLayers(const EnhancementSettings& settings,pipeline::Enhan
 // every build now goes through describeStages() so the rules live in one spot.
 // Anti-aliasing by parameter ordinal. An ordinal the settings do not hold is the
 // disabled default, so a description never carries a stale instance.
+// A DLAA instance (method 3) can only come from a preset written by a version that had it:
+// this fork ships no DLSS SR to run DLAA, so the instance runs as SMAA - the method it sat
+// beside - instead of passing the picture through. Mapped here, at the single place settings
+// become a graph, like describeStages mapping VFG to PushFlow.
+inline AntiAliasSettings stagedAntiAlias(AntiAliasSettings instance){
+    if(instance.method==AntiAliasMethod::Dlaa){instance.method=AntiAliasMethod::Smaa;instance.quality=2;}
+    return instance;
+}
 inline void describeAntiAlias(const EnhancementSettings& settings,pipeline::EnhanceGraphDesc& desc){
-    desc.antiAlias[0]=settings.antiAlias;
+    desc.antiAlias[0]=stagedAntiAlias(settings.antiAlias);
     for(uint32_t i=1;i<kMaxAntiAliasInstances;++i)
-        desc.antiAlias[i]=i-1<settings.additionalAntiAliasCount?settings.additionalAntiAlias[i-1]:AntiAliasSettings{};
+        desc.antiAlias[i]=stagedAntiAlias(i-1<settings.additionalAntiAliasCount?settings.additionalAntiAlias[i-1]:AntiAliasSettings{});
 }
 // Beauty by parameter ordinal, like anti-aliasing; the detection values are the chain's.
 inline void describeBeauty(const EnhancementSettings& settings,pipeline::EnhanceGraphDesc& desc){
