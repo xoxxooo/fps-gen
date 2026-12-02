@@ -1538,7 +1538,7 @@ add_executable(veyra_sound_profile_tests tests/unit/SoundProfileTests.cpp src/si
   # Qt 6.8.3 is staged under deps/ (the user allowed the latest Qt). The probe is
 # opt-in so a normal product build never depends on Qt being present.
 option(VEYRA_BUILD_QT_PROBE "Build the Qt + D3D12 host probe" OFF)
-option(VEYRA_BUILD_QML_UI "Build the QML front end" OFF)
+option(VEYRA_BUILD_QML_UI "Build the fps-gen desktop interface" ON)
 if(VEYRA_BUILD_QT_PROBE OR VEYRA_BUILD_QML_UI)
   find_package(Qt6 6.8 QUIET COMPONENTS Core Gui Qml Quick QuickControls2 Widgets Network)
 endif()
@@ -1734,7 +1734,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
   add_executable(veyra_qml_ui WIN32 apps/veyra-qml/main.cpp src/ui/QmlDataDirectory.cpp src/ui/QmlDiskCache.cpp)
   # PushFPS: the shipped program is PushFPS.exe. The target keeps Veyra's name so upstream
   # CMake changes keep merging; the program finds itself through GetModuleFileNameW.
-  set_target_properties(veyra_qml_ui PROPERTIES OUTPUT_NAME PushFPS)
+  set_target_properties(veyra_qml_ui PROPERTIES OUTPUT_NAME fps-gen)
   add_dependencies(veyra_qml_ui veyra_virtualcam_components)
   if(VEYRA_ENABLE_LIBDOVI)
     add_custom_target(veyra_libdovi_runtime ALL
@@ -2337,7 +2337,7 @@ endif()
 set(VEYRA_RESOURCE_FILENAME "Veyra.exe")
 configure_file(apps/veyra/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/veyra-version.rc @ONLY)
 if(TARGET veyra_qml_ui)
-  set(VEYRA_RESOURCE_FILENAME "PushFPS.exe")
+  set(VEYRA_RESOURCE_FILENAME "fps-gen.exe")
   configure_file(apps/veyra/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/veyra-qml-version.rc @ONLY)
   target_sources(veyra_qml_ui PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/veyra-qml-version.rc)
 endif()
