@@ -1,24 +1,21 @@
 #pragma once
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Copyright (C) 2026 DosukaSOL and the PushFPS contributors. Part of PushFPS, a modified version of Veyra.
-// PushFPS product identity: the one place that names the product and its GitHub home.
+// Copyright (C) 2026 fps-gen contributors. Based on Veyra.
+// fps-gen product identity.
 //
-// PushFPS is built on Veyra (https://github.com/Likely7/Veyra-NRVideo, GPL-3.0). Internal
-// identifiers (namespaces, target names, the qml/Veyra module, window classes, data folders)
-// keep Veyra's names on purpose so upstream fixes keep merging cleanly; only what a user sees
-// uses these constants.
+// Internal engine identifiers remain Veyra names where they describe retained upstream technology.
 
 namespace veyra::brand {
-inline constexpr const char* kProductName = "PushFPS";
-inline constexpr const wchar_t* kProductNameW = L"PushFPS";
+inline constexpr const char* kProductName = "fps-gen";
+inline constexpr const wchar_t* kProductNameW = L"fps-gen";
 
-// GitHub repository that publishes PushFPS releases. The update checker only accepts a release
+// GitHub repository that publishes fps-gen releases. The update checker only accepts a release
 // page under kReleaseTagPathPrefix, so these must match the repository's exact owner/name case.
-inline constexpr const char* kRepositoryUrl = "https://github.com/DosukaSOL/PushFPS";
-inline constexpr const char* kIssuesUrl = "https://github.com/DosukaSOL/PushFPS/issues";
-inline constexpr const char* kReleasesUrl = "https://github.com/DosukaSOL/PushFPS/releases";
-inline constexpr const char* kLatestReleaseApi = "https://api.github.com/repos/DosukaSOL/PushFPS/releases/latest";
-inline constexpr const char* kReleaseTagPathPrefix = "/DosukaSOL/PushFPS/releases/tag/";
+inline constexpr const char* kRepositoryUrl = "https://github.com/xoxxooo/fps-gen";
+inline constexpr const char* kIssuesUrl = "https://github.com/xoxxooo/fps-gen/issues";
+inline constexpr const char* kReleasesUrl = "https://github.com/xoxxooo/fps-gen/releases";
+inline constexpr const char* kLatestReleaseApi = "https://api.github.com/repos/xoxxooo/fps-gen/releases/latest";
+inline constexpr const char* kReleaseTagPathPrefix = "/xoxxooo/fps-gen/releases/tag/";
 
 // Signed updates (ui/UpdateVerify.h): the public half of the key that signs each release's
 // SHA256SUMS.txt in CI (repository secret UPDATE_SIGNING_KEY, scripts/release/publish.sh), RSA-3072,
@@ -35,7 +32,7 @@ inline constexpr const char* kUpdatePublicKeyPem =
     "V0WtBCCQBFj3+x1AUIid2/BQxFrHivoKlreiQ45eLHSuHnS3P7h17oEz3gEjW9jZ\n"
     "dcO8aD0TnNU2tDY1OUYPWvFr8yn0iDsEEXmh0Zb98blNAgMBAAE=\n"
     "-----END PUBLIC KEY-----\n";
-inline constexpr const char* kReleaseDownloadPathPrefix = "/DosukaSOL/PushFPS/releases/download/";
+inline constexpr const char* kReleaseDownloadPathPrefix = "/xoxxooo/fps-gen/releases/download/";
 
 // The project PushFPS is built on; shown in About and the README credits.
 inline constexpr const char* kUpstreamName = "Veyra";
@@ -56,13 +53,12 @@ inline constexpr const char* kAnrReleasesUrl = "https://github.com/apex-compute/
 // PushFlow (PushFPS's own frame generation) runs RIFE (MIT, hzwer); credited in About.
 inline constexpr const char* kRifeUrl = "https://github.com/hzwer/Practical-RIFE";
 inline constexpr const char* kApexUrl = "https://apexcompute.com";
-// PushFPS is made by DosukaSOL; credited in About with a link to X.
-inline constexpr const char* kCreatorName = "DosukaSOL";
-inline constexpr const char* kCreatorUrl = "https://x.com/DosukaSOL";
+inline constexpr const char* kCreatorName = "fps-gen contributors";
+inline constexpr const char* kCreatorUrl = "https://github.com/xoxxooo/fps-gen";
 // The PushFPS community (the same invitation the README and the website show); About row about-open-discord.
 inline constexpr const char* kDiscordUrl = "https://discord.gg/N88znNpSgC";
 // PushFPS's website (the button of the Discord status points to it).
-inline constexpr const char* kWebsiteUrl = "https://dosukasol.github.io/PushFPS/";
+inline constexpr const char* kWebsiteUrl = "https://github.com/xoxxooo/fps-gen";
 // Discord status (ui/PushDiscordPresence.h): the application the owner made in Discord's developer portal.
 // Its id is public (Discord shows it to anyone who looks at an activity); there is no secret for this.
 // Discord shows the application's name, PushFPS, after "Playing"; its art asset "pushfps" is the logo.
