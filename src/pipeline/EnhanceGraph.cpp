@@ -458,6 +458,35 @@ bool EnhanceGraph::createAntiAlias(uint32_t parameter,uint32_t width,uint32_t he
     return created;
 }
 
+// Signed HDR restore: a temporal pass writes its result into a linear scRGB target and
+// this puts it back into the coded domain of the output. Shared by the DLSS SR and FSR
+// passes (the shader's name is historical: it was written for DLAA first).
+bool EnhanceGraph::createSignedHdrRestore(SignedHdrRestore& restore,uint32_t width,uint32_t height){
+    std::vector<uint8_t> shader;
+    restore.raw=makeTexture(context_.device(),width,height,DXGI_FORMAT_R16G16B16A16_FLOAT,true);
+    return restore.raw&&restore.pass.loadShader("DlaaHdrRestore.dxil",shader)&&
+        restore.pass.create(context_.device(),shader,3,2,1);
+}
+void EnhanceGraph::bindSignedHdrRestore(SignedHdrRestore& restore,ID3D12Resource* input,ID3D12Resource* output){
+    if(!restore.raw)return;
+    stager_.stageSrv(input,nullptr,restore.pass.heap.Get(),0);
+    stager_.stageSrv(restore.raw.Get(),nullptr,restore.pass.heap.Get(),1);
+    makeUav(context_.device(),output,DXGI_FORMAT_R16G16B16A16_FLOAT,cpuHandleOf(restore.pass,2));
+}
+void EnhanceGraph::finishTemporalOutput(ID3D12GraphicsCommandList* list,SignedHdrRestore& restore,ID3D12Resource* output){
+    if(restore.raw){
+        tracker_.uavBarrier(list,restore.raw.Get());
+        tracker_.transition(list,restore.raw.Get(),D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        tracker_.transition(list,output,D3D12_RESOURCE_STATE_UNORDERED_ACCESS);
+        const float constants[8]{};
+        restore.pass.bind(list,constants,gpuHandleOf(restore.pass,0).ptr,gpuHandleOf(restore.pass,2).ptr);
+        const auto extent=output->GetDesc();
+        list->Dispatch((UINT(extent.Width)+15)/16,(extent.Height+15)/16,1);
+    }
+    tracker_.uavBarrier(list,output);
+    tracker_.transition(list,output,D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+}
+
 bool EnhanceGraph::createBeauty(uint32_t parameter,uint32_t width,uint32_t height){
     auto& pass=beautyPasses_[parameter];
     pass=std::make_unique<BeautyPass>();
