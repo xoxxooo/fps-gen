@@ -27,12 +27,23 @@ This is the desired scope, **not a statement that the cleanup or hardware valida
 ### Known state at the time these instructions were written
 
 - Working branch: `codex/fps-gen-amd-scope`, tracking `origin/codex/fps-gen-amd-scope`.
-- Branch base: `a1d90337` (`origin/main`). Latest pushed cleanup commit: `ffea75b7` (`Begin fps-gen AMD capture scope cleanup`).
+- Branch base: `a1d90337` (`origin/main`). Latest pushed cleanup commits: `ffea75b7` (`Begin fps-gen AMD capture scope cleanup`) and `b26460de` (`Document fps-gen scope and agent handoff`).
 - The first pushed pass replaced the README, changed the product name/links and Windows executable output to `fps-gen`, added `docs/ARCHITECTURE.md`, and removed the old product history/documentation tree.
 - The product code, QML, CI workflow, installer, and dependency graph still contain legacy PushFPS features and vendor backends. The README explicitly says migration is incomplete. Continue the code and build cleanup; do not treat the first commit as the finished product.
+- The CMake application target is now named `fps-gen.exe`, but `.github/workflows/build-windows.yml` and the installer still expect `PushFPS.exe` and fetch/package legacy vendor runtimes. Reconcile or replace that workflow before relying on CI; the cleanup branch may currently fail it.
+- Root `README.md` and `docs/ARCHITECTURE.md` describe the intended target and explicitly mark the migration unverified. Most legacy UI and production code is still present. The old `docs/` history tree was removed; do not restore it wholesale.
 - `src/ui/QmlPlayerBridge_p.h` has a local, uncommitted change moving Discord state members outside `VEYRA_ENABLE_REMOTEPLAY`; this fixed a prior local build where Discord bridge code compiled while Remote Play was disabled. Review it before including or reverting it.
 - `aqtinstall.log` is an untracked local installation log. Do not commit it.
 - No build or test has been run for the cleanup branch.
+
+## Remaining high-priority work
+
+1. Make the actual executable path AMD capture → frame preparation → AMD frame generation → D3D12 presentation, with only source and frame-generation controls in the UI.
+2. Remove NGX/DLSS, NVIDIA Optical Flow, vendor VFG, Reflex, VRR, overlay/HUD-hold, remote-play, studio/streaming, recording/export, and unrelated enhancement code from the app build and source tree. Trace CMake links and C++ call sites before removing shared engine code. The current `veyra_engine` link line still includes `veyra_ngx`; `src/pipeline/EnhanceGraph.cpp` contains direct NGX, NVOF, and non-AMD feature paths.
+3. Reduce `qml/Veyra/Main.qml`, `qml/Veyra/qmldir`, and the Qt bridge to capture-card connection, AMD frame-generation settings, and output. `QmlPlayerBridge.h` exposes capture properties (`captureDevices`, format/rate/pixel options) and frame-generation settings; use the existing typed API rather than inventing parallel preference state.
+4. Replace the old Windows/portable CI and installer/release packaging with a minimal fps-gen build flow. The existing `.github/workflows/build-windows.yml`, `build-portable.yml`, and `packaging/` scripts contain PushFPS packaging, signing, NVIDIA SDK/runtime, and obsolete removed-document references.
+5. Remove obsolete product assets (logos, app icons, installer scripts, screenshots, translation strings) only after confirming they are no longer referenced by the retained app. Keep upstream attribution and required license notices.
+6. Update this handoff, README, architecture doc, workflows, and notices together; keep claims of compatibility/build success factual.
 
 ## Architecture map
 
