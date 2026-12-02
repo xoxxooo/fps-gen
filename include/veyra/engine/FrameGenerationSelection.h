@@ -27,17 +27,14 @@ struct FrameGenerationAvailability {
 constexpr FrameGenerationBackend defaultFrameGenerationBackend(uint32_t vendor, bool rx9000 = false) {
     return vendor == 0x1002 && rx9000 ? FrameGenerationBackend::Fsr4 : FrameGenerationBackend::Fsr;
 }
-// Keep usable manual choices. An unavailable saved choice prefers FSR 4 ML where
-// it is offered (RX 9000), then the cross-vendor FSR 3.1, then XeSS; never an
-// experimental provider, and never the NVIDIA-hosted backends this fork no
-// longer carries (a legacy DLSS/ANR/VFG saved value is remapped here, or by
-// describeStages when it reaches a graph).
+// Keep usable AMD choices only. Legacy vendor and experimental choices from an
+// imported profile fall back to FSR 4 ML where available, then FSR 3.1.
 constexpr FrameGenerationBackend restoredFrameGenerationBackend(
     FrameGenerationBackend saved, FrameGenerationAvailability available) {
-    if (available.supports(saved)) return saved;
+    if ((saved == FrameGenerationBackend::Fsr || saved == FrameGenerationBackend::Fsr4 ||
+         saved == FrameGenerationBackend::AmdFrc) && available.supports(saved)) return saved;
     if (available.fsr4) return FrameGenerationBackend::Fsr4;
     if (available.fsr) return FrameGenerationBackend::Fsr;
-    if (available.xess) return FrameGenerationBackend::XeSS;
     return saved; // No provider: the caller disables the effect with its reason.
 }
 }

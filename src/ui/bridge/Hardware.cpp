@@ -190,7 +190,7 @@ QString disableUnavailableEffects(engine::ChainConfiguration& configuration) {
     const auto caps = currentEffectCapabilities();
     const auto available = [&](const char* id) { return caps.value(id).toMap().value("available").toBool(); };
     const engine::FrameGenerationAvailability fgAvailable{
-        available("dlss"),available("xess"),available("fsr3"),available("fsr4"),false,available("anr"),available("amdfrc"),available("pushflow")};
+        false,false,available("fsr3"),available("fsr4"),false,false,available("amdfrc"),false};
     QStringList reasons;
     const auto sanitize = [&](engine::EffectChain& chain, engine::ChainGlobalSettings& globals) {
         // Also migrate disabled stages: keeping an unavailable DLSS selection

@@ -7,23 +7,20 @@ namespace veyra::ui {
 // --- frame generation --------------------------------------------------------
 QString QmlPlayerBridge::fgBackendName() const {
     switch(settings().frameGenerationBackend){
-    case engine::FrameGenerationBackend::Dlss:return QStringLiteral("fsr4"); // legacy saved choice: runs as FSR 4 ML
-    case engine::FrameGenerationBackend::XeSS:return QStringLiteral("xess");
+    case engine::FrameGenerationBackend::Dlss:return QStringLiteral("fsr3"); // migrate saved non-AMD choice
+    case engine::FrameGenerationBackend::XeSS:return QStringLiteral("fsr3"); // migrate saved non-AMD choice
     case engine::FrameGenerationBackend::Fsr:return QStringLiteral("fsr3");
     case engine::FrameGenerationBackend::Fsr4:return QStringLiteral("fsr4");
-    case engine::FrameGenerationBackend::Vfg:return QStringLiteral("pushflow"); // legacy saved choice: runs as PushFlow
-    case engine::FrameGenerationBackend::Anr:return QStringLiteral("fsr4"); // legacy saved choice: runs as FSR 4 ML
+    case engine::FrameGenerationBackend::Vfg:return QStringLiteral("fsr3"); // migrate saved non-AMD choice
+    case engine::FrameGenerationBackend::Anr:return QStringLiteral("fsr3"); // migrate saved non-AMD choice
     case engine::FrameGenerationBackend::AmdFrc:return QStringLiteral("amdfrc");
-    case engine::FrameGenerationBackend::PushFlow:return QStringLiteral("pushflow");
+    case engine::FrameGenerationBackend::PushFlow:return QStringLiteral("fsr3"); // migrate saved non-AMD choice
     }
     return {};
 }
 QVariantList QmlPlayerBridge::fgBackendChoices() const {
-    // Fork (AMD-only): every NVIDIA-hosted backend (DLSS frame generation, VFG,
-    // ANR through the NGX host) is not offered.
+    // fps-gen only offers the AMD frame-generation path.
     QVariantList choices = {
-        QVariantMap{{"id","pushflow"},{"label",tr("PushFlow · PushFPS 自研 · 2X～4X")}},
-        QVariantMap{{"id","xess"},{"label",tr("Intel XeSS · 实验")}},
         QVariantMap{{"id","fsr3"},{"label",tr("FSR 3.1 · 2X")}},
         QVariantMap{{"id","fsr4"},{"label",tr("FSR 4 ML · RX 9000")}},
         QVariantMap{{"id","amdfrc"},{"label",tr("AMD FRC · 视频补帧 · 2X")}}
@@ -42,41 +39,19 @@ QString QmlPlayerBridge::fgProviderText() const {
     const auto& s=impl_->snapshot;
     if(engine::fsrFrameGeneration(s.applied.frameGenerationBackend)&&s.applied.multiplier>1&&!s.fsrProviderVersion.empty())
         return tr("实际运行：FSR %1 · 2X").arg(QString::fromStdString(s.fsrProviderVersion));
-    if(fgBackendName()==QLatin1String("pushflow"))
-        return tr("PushFPS 自己的补帧：RIFE 神经网络经 DirectML 运行，所有 DirectX 12 显卡可用；2X～4X，快速 / 均衡 / 高质量三档");
     if(fgBackendName()==QLatin1String("amdfrc"))return tr("AMD 驱动自带的视频补帧（AMF FRC），只用前后两帧画面估算运动，固定 2X");
     if(fgBackendName()==QLatin1String("fsr4"))return tr("FSR 4 ML 需要支持的 RX 9000 和驱动，不可用时自动改用 FSR 3.1");
-    if(fgBackendName()==QLatin1String("fsr3"))return tr("FSR 3.1 跨厂商补帧 · 最高 2X");
-    if(fgBackendName()==QLatin1String("xess"))
-        return fgMaxMultiplier()<4?tr("当前 XeSS 模块未匹配 3X / 4X 解锁版本；2X 可用，请在组件页核对版本"):
-            tr("2X 为原生路径，3X / 4X 为实验解锁；失败原因见诊断");
+    if(fgBackendName()==QLatin1String("fsr3"))return tr("AMD FSR 3.1 帧生成 · 最高 2X");
     return tr("补帧正在运行");
 }
-// XeSS ceiling (SettingsWindow): 4X with the audited unlock provider, else 2X,
-// or a running session's reported interpolation count above 2X.
-int xessCeiling(const engine::PlayerSnapshot& s) {
-    static const bool audited = gfx::XessMfgUnlock::providerIsAudited(
-        (runtime::localDataDirectory() / L"intel" / L"experimental" / L"libxess_fg.dll").wstring());
-    int cap = audited ? 4 : 2;
-    // A running context reports the count it was CREATED with (3X -> 2), not
-    // what the provider allows: it may raise the ceiling, never lower it.
-    // Lowering it made 4X vanish after picking 3X until the backend was reset.
-    // The highest ceiling any context has reported this run stays offered:
-    // a later context created at 2X reports 1 and must not hide 3X/4X again.
-    static int seen = 0;
-    if (s.xessMaxInterpolatedFrames > 1) seen = std::max(seen, std::clamp(s.xessMaxInterpolatedFrames + 1, 2, 4));
-    return std::max(cap, seen);
-}
 void QmlPlayerBridge::setFgBackendName(const QString& value) {
-    if(value!=QLatin1String("xess")&&value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("amdfrc")&&value!=QLatin1String("pushflow")){emit notice(tr("未知补帧后端"),true);return;}
+    if(value!=QLatin1String("fsr3")&&value!=QLatin1String("fsr4")&&value!=QLatin1String("amdfrc")){emit notice(tr("fps-gen 只提供 AMD 帧生成后端"),true);return;}
     const auto availability = effectCapabilities().value(value).toMap();
     if (!availability.value("available").toBool()) { emit notice(availability.value("reason").toString(), true); emit settingsChanged(); return; }
     auto s = settings();
-    const auto want = value == QLatin1String("xess") ? engine::FrameGenerationBackend::XeSS
-                    : value == QLatin1String("fsr3") ? engine::FrameGenerationBackend::Fsr
+    const auto want = value == QLatin1String("fsr3") ? engine::FrameGenerationBackend::Fsr
                     : value == QLatin1String("fsr4") ? engine::FrameGenerationBackend::Fsr4
-                    : value == QLatin1String("amdfrc") ? engine::FrameGenerationBackend::AmdFrc
-                    : engine::FrameGenerationBackend::PushFlow;
+                    : engine::FrameGenerationBackend::AmdFrc;
     if (s.frameGenerationBackend == want) return;
     if (want == engine::FrameGenerationBackend::Fsr4 && !fsr4Possible()) {
         // Keep the previous choice; the menu snaps back to it.
@@ -85,12 +60,10 @@ void QmlPlayerBridge::setFgBackendName(const QString& value) {
         return;
     }
     s.frameGenerationBackend = want;
-    // A DLSS multiplier above XeSS's ceiling used to make the switch fail
-    // silently in effect (the backend stayed DLSS). Clamp to the ceiling instead.
+    // The retained AMD methods currently produce 2X output.
     auto& chain = impl_->chain;
     const auto beforeMultiplier = chain.fgMultiplier;
-    const int cap = want == engine::FrameGenerationBackend::XeSS ? xessCeiling(impl_->snapshot)
-                  : engine::twoXFrameGeneration(want) ? 2 : want==engine::FrameGenerationBackend::PushFlow?4:6;
+    const int cap = 2;
     chain.fgMultiplier=normalizeFgMultiplier(chain.fgMultiplier,want,uint32_t(cap));
     const bool clamped = chain.fgMultiplier != beforeMultiplier;
     if(!impl_->commit(s)){
@@ -103,30 +76,13 @@ void QmlPlayerBridge::setFgBackendName(const QString& value) {
 }
 
 int QmlPlayerBridge::fgMaxMultiplier() const {
-    // AppShell/SettingsWindow rules. Capabilities report GENERATED frames, so the
-    // multiplier ceiling is that count + 1 (DLSS MultiFrameCountMax 5 = 6X on
-    // Blackwell, 1 = 2X on Ada). Unknown DLSS capability offers the full list; a
-    // new context validates it. XeSS: 4X with the audited unlock provider, else
-    // 2X, or what a running session already reported above 2X.
-    const auto& s = impl_->snapshot;
-    if(settings().frameGenerationBackend==engine::FrameGenerationBackend::Vfg)return 8;
-    if(settings().frameGenerationBackend==engine::FrameGenerationBackend::PushFlow)return 4;
-    if(engine::twoXFrameGeneration(settings().frameGenerationBackend))return 2;
-    if (settings().frameGenerationBackend == engine::FrameGenerationBackend::XeSS)
-        return xessCeiling(s);
-    return 6;
+    return 2;
 }
 
 QVariantList QmlPlayerBridge::fgMultiplierChoices() const {
-    // Only multipliers the chosen backend supports are offered: DLSS reaches 6X on
-    // capable hardware, XeSS stops at 4X. Offering a value the provider would
-    // refuse is the same lie as a dead control.
-    const bool xess = settings().frameGenerationBackend
-                      == engine::FrameGenerationBackend::XeSS;
-    const int ceiling = xess ? std::min(fgMaxMultiplier(), 4) : fgMaxMultiplier();
+    const int ceiling = fgMaxMultiplier();
     QVariantList out;
-    const auto choices=settings().frameGenerationBackend==engine::FrameGenerationBackend::Vfg?
-        std::span<const uint32_t>(engine::kVfgMultiplierChoices):std::span<const uint32_t>(engine::kFgMultiplierChoices);
+    const auto choices=std::span<const uint32_t>(engine::kFgMultiplierChoices);
     for (const auto choice : choices) {
         const int m = int(choice);
         if (m < 2 || m > ceiling) continue;
